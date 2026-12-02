@@ -1,10 +1,10 @@
 ---
 id: TASK-10
 title: agents in VMs ("Add to Herdr")
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-02T10:06:28Z'
-updated_date: '2026-12-02T23:01:51Z'
+updated_date: '2026-12-02T23:57:40Z'
 labels: []
 dependencies: []
 ordinal: 10000
@@ -48,6 +48,14 @@ Agents running inside a VM have no status in Herdr. With the VM added as a Herdr
 - [ ] Remove on delete or end.
 - [ ] Sleep and wake handling.
 - [ ] Test with 2 VMs and a sandbox, each running an agent.
+
+## Result (3 December 2026)
+
+Any VM or sandbox can be added to Herdr from its menu in the Homemade panel ("Add to Herdr"). It opens as its own space, and agents started there show their status in Agents. A sleeping VM says "asleep" with a Wake button, and opening its space does not wake it. After a wake it reconnects in about 3 s (hc alone takes 11 to 31 s). When a VM is deleted or a sandbox ends, its machine leaves Herdr by itself. The mod only removes machines it added. "Remove from Herdr" takes a machine out without touching the VM. Tested on staging with 2 VMs and a sandbox in a test copy (commits on main after 8fb6225).
+
+Not tested: delete from the panel's confirm dialog, adding an asleep VM, real Claude or Codex agents in the VM, the panel in the real sidebar.
+
+Open: Herdr's own Spaces list still says "unreachable" for a sleeping VM, and agent rows keep their last status while the VM sleeps; both are in Herdr, not this mod.
 
 Moved from Linear HM-1621 on 2 Dec 2026.
 <!-- SECTION:DESCRIPTION:END -->
