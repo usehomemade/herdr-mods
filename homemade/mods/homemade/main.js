@@ -13,7 +13,11 @@ import { VmPane, openVmPane } from "./pane.js";
 import { endedRows, REASON_TEXT } from "./ended.js";
 import { warnExpiring, minutesLeft, WARN_MIN } from "./expiry.js";
 import { expiryView } from "./expiry-view.js";
-import { pending, drain, menuItems, extendItems, menuHeight, connected, connectedTerminals, canSsh, sshTab, sshSplit, openUrl, enqueue, newVm, newSandbox } from "./actions.js";
+import { pending, drain, menuItems, extendItems, menuHeight, connected, connectedTerminals, canSsh, sshTab, sshSplit, openUrl, enqueue } from "./actions.js";
+import { openNewVm as newVm, openNewSandbox as newSandbox, initNew, newDialog, testCreate } from "./newdialog.js";
+import { initPicker, pickerView, testPick } from "./picker.js";
+import { drainCreates, watchCreated, enqueueCreate } from "./creating.js";
+import { handleCommand } from "./commands.js";
 
 const INSTALL = [
   { id: "brew", text: "brew install usehomemade/tap/homemade" },
@@ -36,6 +40,8 @@ export default class Homemade extends View {
     const p = props() ?? {};
     this.handle = cx.focus_handle();
     if (p.confirm) { this.initConfirm(cx, p.confirm); return; }
+    if (p.newVm || p.newSandbox) { initNew(this, cx, p); return; }
+    if (p.pick) { initPicker(this, cx, p); return; }
     if (p.menu || p.details || p.newMenu || p.expiry) {
       this.handle.focus();
       // The warning keeps its minutes fresh and closes itself once the sandbox is gone or was extended past the warning.
@@ -54,15 +60,18 @@ export default class Homemade extends View {
       this.settings = settingsFrom(shared, props);
       poll(cx, this.settings);
       drain(cx, this.settings);
+      drainCreates(cx, this.settings);
+      watchCreated(this.settings, this);
       warnExpiring(list(), Date.now(), this.settings);
       // Minutes left change once a minute; an ended row leaves after its minute, so redraw every 5 s while one shows.
       if ((list().error && this.ticks % 5 === 0) || this.ticks % 60 === 0 || (this.ticks % 5 === 0 && endedRows(Date.now()).length)) cx.notify();
       if (p.test && !this.tested && this.ticks >= 2 && (p.test.open === "new" || groups(list()).some((g) => g.rows.some((r) => r.name === p.test.name)))) { this.tested = true; this.runTest(p.test); cx.notify(); }
     });
-    if (!p.status) cx.spawn(async (cx) => {
+    cx.spawn(async (cx) => {
       for (;;) {
         const c = await nextCommand();
-        if (c === "focus") { this.handle.focus(); this.sel = this.sel ?? this.order[0] ?? null; cx.notify(); }
+        if (c === "focus" && !p.status) { this.handle.focus(); this.sel = this.sel ?? this.order[0] ?? null; cx.notify(); }
+        else if (handleCommand(c, this)) cx.notify();
       }
     });
   }
@@ -83,6 +92,9 @@ export default class Homemade extends View {
 
   // A test hook: open a popup for the row called test.name, so a screenshot can show it (pane props).
   runTest(test) {
+    if (test.create) return testCreate(test.create);
+    if (test.pick) return testPick(test.pick.mode, test.pick.name, this.settings);
+    if (test.use) return enqueueCreate({ kind: "use", target: test.use });
     const row = groups(list()).flatMap((g) => g.rows).find((r) => r.name === test.name);
     if (test.open === "new") return this.openNew(test.at);
     if (!row) return;
@@ -247,7 +259,7 @@ export default class Homemade extends View {
       .child(div().text_size(13).font_semibold().text_color(t.foreground).child("No VMs yet"))
       .child(div().text_size(12).text_color(t.muted).child("A VM is a full dev machine for one of your projects."))
       .child(div().text_size(12).text_color(t.muted).child("A sandbox is a throwaway one that deletes itself."))
-      .child(h_flex().gap(8).flex_wrap().child(this.button(t, "hm-new-vm", "New VM", () => newVm(), true)).child(this.button(t, "hm-new-sb", "New sandbox", () => newSandbox())));
+      .child(h_flex().gap(8).flex_wrap().child(this.button(t, "hm-new-vm", "New VM", () => newVm(this.settings), true)).child(this.button(t, "hm-new-sb", "New sandbox", () => newSandbox(this.settings))));
   }
 
   loading(t) {
@@ -379,7 +391,7 @@ export default class Homemade extends View {
     const item = (id, label, fn) => h_flex().id(id).h(31).px(8).gap(9).rounded(7).items_center().text_color(t.foreground).cursor_pointer()
       .hover((s) => s.bg(t.hover)).on_click(() => { close(); fn(); }).child(glyph("plus", t, 14)).child(div().flex_1().child(label));
     return v_flex().w_full().p(5).bg(t.popover).text_size(12.8)
-      .child(item("nm-vm", "New VM", newVm)).child(item("nm-sb", "New sandbox", newSandbox));
+      .child(item("nm-vm", "New VM", () => newVm(this.settings))).child(item("nm-sb", "New sandbox", () => newSandbox(this.settings)));
   }
 
   // Delete is the most dangerous thing in the panel, so it takes work: the person types the VM name (or the sandbox's short id)
@@ -451,6 +463,8 @@ export default class Homemade extends View {
     const p = props() ?? {};
     if (p.menu) return this.menu(t, cx);
     if (p.newMenu) return this.newMenu(t);
+    if (p.newVm || p.newSandbox) return newDialog(this, t);
+    if (p.pick) return pickerView(this, t);
     if (p.confirm) return this.confirm(t);
     if (p.details) return this.details(t);
     if (p.vm) return this.vmPane.render(t, cx);

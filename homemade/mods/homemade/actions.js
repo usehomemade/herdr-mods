@@ -35,7 +35,6 @@ export function connectedTerminals(row) {
 }
 export const connected = (row) => connectedTerminals(row).length;
 
-const stub = (what) => notify({ title: what, body: "This comes in a later step.", level: "info" });
 
 const isAsleep = (row) => row.kind === "vm" && ["asleep", "deep"].includes(stateKind(row.state));
 const hex32 = () => Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
@@ -112,8 +111,6 @@ function ssh(row, settings, mode, at) {
   } catch (e) { fail(e); }
 }
 export function openUrl(url) { exec("open", [url]).catch(() => {}); }
-export function newVm() { stub("New VM"); }
-export function newSandbox() { stub("New sandbox"); }
 
 /** Puts a CLI action on the queue; the panel runs it within a second. */
 export function enqueue(kind, key, extra = {}) {

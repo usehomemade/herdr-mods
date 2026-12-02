@@ -4,11 +4,48 @@
   "focusable": true,
   "palette": [
     {
+      "title": "New VM",
+      "command": "homemade.new-vm",
+      "group": "Homemade",
+      "words": "homemade create vm machine start"
+    },
+    {
+      "title": "New sandbox",
+      "command": "homemade.new-sandbox",
+      "group": "Homemade",
+      "words": "homemade create sandbox throwaway start"
+    },
+    {
+      "title": "SSH into a VM…",
+      "command": "homemade.ssh",
+      "group": "Homemade",
+      "words": "homemade vm sandbox terminal connect shell"
+    },
+    {
+      "title": "Open a preview…",
+      "command": "homemade.preview",
+      "group": "Homemade",
+      "words": "homemade vm sandbox link url browser port"
+    },
+    {
+      "title": "Wake a VM…",
+      "command": "homemade.wake",
+      "group": "Homemade",
+      "words": "homemade vm sleeping asleep start resume"
+    },
+    {
+      "title": "Switch team or project…",
+      "command": "homemade.switch",
+      "group": "Homemade",
+      "words": "homemade team organization project use context"
+    },
+    {
       "title": "Show Homemade panel",
       "command": "layout.show",
       "args": {
         "id": "homemade"
       },
+      "group": "Homemade",
       "words": "homemade vms sandboxes open panel sidebar"
     },
     {
@@ -17,6 +54,7 @@
       "args": {
         "id": "homemade"
       },
+      "group": "Homemade",
       "words": "homemade vms sandboxes close panel sidebar"
     }
   ]
