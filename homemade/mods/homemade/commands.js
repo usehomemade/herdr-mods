@@ -3,7 +3,7 @@
 
 import { openNewVm, openNewSandbox } from "./newdialog.js";
 import { openPicker } from "./picker.js";
-import { sshTab } from "./actions.js";
+import { sshTab, enqueue } from "./actions.js";
 import { findRow } from "./rows.js";
 import { list } from "./store.js";
 
@@ -26,6 +26,11 @@ export function handleCommand(c, view) {
   if (c === "new-sandbox") { if (claim(c)) openNewSandbox(s); return true; }
   if (PICKERS[c]) { if (claim(c)) openPicker(PICKERS[c], s); return true; }
   const [verb, ...rest] = c.split(":");
+  if (verb === "wake") { // the "is asleep" toast of a VM added to Herdr
+    const row = claim(c) ? findRow(list(), rest.join(":")) : null;
+    if (row) enqueue("wake", row.key);
+    return true;
+  }
   if (verb === "ssh" || verb === "details") {
     if (!claim(c)) return true;
     const row = findRow(list(), rest.join(":"));

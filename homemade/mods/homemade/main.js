@@ -18,6 +18,7 @@ import { openNewVm as newVm, openNewSandbox as newSandbox, initNew, newDialog } 
 import { initPicker, pickerView } from "./picker.js";
 import { drainCreates, watchCreated } from "./creating.js";
 import { handleCommand } from "./commands.js";
+import { syncHerdr, herdrNote, herdrChoose, asleepHere, asleepBar } from "./herdr-machine.js";
 
 const INSTALL = [
   { id: "brew", text: "brew install usehomemade/tap/homemade" },
@@ -60,6 +61,7 @@ export default class Homemade extends View {
       poll(cx, this.settings);
       drain(cx, this.settings);
       drainCreates(cx, this.settings);
+      syncHerdr(cx, this.settings);
       watchCreated(this.settings, this);
       warnExpiring(list(), Date.now(), this.settings);
       // Minutes left change once a minute; an ended row leaves after its minute, so redraw every 5 s while one shows.
@@ -177,7 +179,7 @@ export default class Homemade extends View {
     const hovered = this.hov === r.key && !pend;
     const selected = this.sel === r.key;
     const ports = previews(r);
-    let text = pend ? `${pend}…` : STATE_TEXT[kind] ?? "";
+    let text = pend ? `${pend}…` : STATE_TEXT[kind] ?? herdrNote(r) ?? "";
     let warn = false;
     if (r.kind === "sb" && !pend && kind !== "starting") {
       text = timeLeft(r.expiresAt, now);
@@ -292,6 +294,8 @@ export default class Homemade extends View {
   }
 
   statusBar(t) {
+    const asleepNow = asleepHere();
+    if (asleepNow) return asleepBar(t, asleepNow);
     const l = list();
     const e = l.error?.kind;
     const text = e === "noCli" ? "Homemade not installed" : e === "signedOut" ? "Homemade signed out" : !l.loaded ? "" : countsText(l) + (e ? " (old)" : "");
@@ -335,6 +339,7 @@ export default class Homemade extends View {
       else if (it.id === "copy-link") { cx.write_to_clipboard(ports[0].url); notify({ title: "Link copied", body: ports[0].url, level: "success", timeout: 2500 }); }
       else if (it.id === "sleep" || it.id === "wake") enqueue(it.id, row.key);
       else if (it.id === "delete") this.openConfirm(row);
+      else herdrChoose(it.id, row, s);
     };
     return v_flex().id("hm-menu").track_focus(this.handle).w_full().min_h(0).p(5).bg(t.popover).text_size(12.8)
       .on_key_down((e, cx) => {

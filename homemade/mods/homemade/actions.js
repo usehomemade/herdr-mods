@@ -9,6 +9,7 @@ import { poll, list } from "./store.js";
 import { findRow, previews, stateKind } from "./rows.js";
 import { EXTEND_CHOICES, validExtend } from "./expiry.js";
 import { intendDelete } from "./ended.js";
+import { herdrMenuItems } from "./herdr-machine.js";
 
 const QUEUE = "homemade.queue";
 
@@ -173,6 +174,7 @@ export function menuItems(row) {
     out.push({ id: "preview", label: "Open preview", icon: "external", sub: ports.length > 1 ? "open" : null, disabled: !up && kind !== "asleep" && kind !== "deep" });
     out.push({ id: "copy-link", label: "Copy preview link", icon: "link", sub: ports.length > 1 ? "copy" : null });
   }
+  out.push(...herdrMenuItems(row));
   if (row.kind === "vm") {
     if (up) out.push({ id: "sleep", label: "Sleep", icon: "moon", sep: true });
     else if (kind === "asleep" || kind === "deep") out.push({ id: "wake", label: "Wake", icon: "power", sep: true });
