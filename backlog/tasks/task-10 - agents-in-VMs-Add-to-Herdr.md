@@ -1,10 +1,10 @@
 ---
 id: TASK-10
-title: "agents in VMs (\"Add to Herdr\")"
-status: Backlog
+title: agents in VMs ("Add to Herdr")
+status: In Progress
 assignee: []
 created_date: '2026-12-02T10:06:28Z'
-updated_date: '2026-12-02T20:30:00Z'
+updated_date: '2026-12-02T23:01:51Z'
 labels: []
 dependencies: []
 ordinal: 10000
