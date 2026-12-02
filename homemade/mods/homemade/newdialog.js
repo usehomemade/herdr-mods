@@ -3,7 +3,7 @@
 
 import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { props, shared, openOverlay, closeOverlay, checking } from "herdr";
+import { props, openOverlay, closeOverlay, checking } from "herdr";
 import { homemade, settingsFrom } from "./cli.js";
 import { enqueueCreate } from "./creating.js";
 
@@ -29,7 +29,7 @@ export function openNewSandbox(settings) {
 
 /** init() of the dialog's copy. */
 export function initNew(view, cx, p) {
-  view.settings = settingsFrom(shared, props);
+  view.settings = settingsFrom();
   const vm = Boolean(p.newVm);
   // project: a project slug (VM) or id (sandbox); null means the CLI default (VM) or the plain base image (sandbox).
   view.nw = { vm, projects: [], loaded: false, error: null, project: null, name: "", branch: "", size: null, region: null, ttl: 60, after: "none", sent: false };
@@ -55,7 +55,7 @@ export function initNew(view, cx, p) {
   }
   if (checking()) return;
   cx.spawn(async (cx) => {
-    const r = await homemade(["project", "list"], view.settings, { scope: ["org"] });
+    const r = await homemade(["project", "list"], view.settings);
     if (r.ok) view.nw.projects = (r.data?.projects ?? []).filter((x) => x.status !== "deleted");
     else view.nw.error = r.error.message;
     view.nw.loaded = true;
@@ -65,18 +65,13 @@ export function initNew(view, cx, p) {
 
 function close() { closeOverlay(props().overlay); }
 
-// The job for the choices made: the same one whether it comes from the dialog's button, Enter or a test hook.
+// The job for the choices made: the same one whether it comes from the dialog's button or Enter.
 function jobFrom(n) {
   const name = n.name.trim();
   const branch = n.branch.trim();
   const flags = [...(n.size ? ["--size", n.size] : []), ...(n.region ? ["--region", n.region] : [])];
   if (n.vm) return { kind: "vm", after: n.after, argv: ["vm", "create", ...(n.project ? ["--project", n.project] : []), ...(name ? ["--name", name] : []), ...(branch ? ["--branch", branch] : []), ...flags] };
   return { kind: "sb", after: "none", argv: ["sandbox", "create", ...(n.project ? ["--project-id", n.project] : []), "--ttl-minutes", String(n.ttl), ...flags] };
-}
-
-/** Test hook (pane props { test: { create: { vm, name, ... } } }): queues what the dialog would, without the dialog. */
-export function testCreate(c) {
-  enqueueCreate(jobFrom({ vm: true, project: null, name: "", branch: "", size: null, region: null, ttl: 60, after: "none", ...c }));
 }
 
 /** Enter (or the button): queue the create and close. Nothing here can reach a delete. */

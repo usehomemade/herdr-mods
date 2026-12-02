@@ -35,12 +35,11 @@ function wantedGap(l, now) {
   return isBusy(l) ? BUSY_MS : VISIBLE_MS;
 }
 
-// The team comes from the CLI's own `homemade use` default unless a hidden setting says otherwise.
-// A sandbox list needs a valid team; a VM list takes the project if one is set.
+// The team and project come from the CLI's own `homemade use` default. A sandbox list needs a valid team.
 async function fetchAll(settings) {
   const [vms, sandboxes] = await Promise.all([
-    homemade(["vm", "list"], settings, { scope: ["org", "project"] }),
-    homemade(["sandbox", "list"], settings, { scope: ["org"] }),
+    homemade(["vm", "list"], settings),
+    homemade(["sandbox", "list"], settings),
   ]);
   if (!vms.ok) return vms;
   if (!sandboxes.ok) return sandboxes;
@@ -51,7 +50,7 @@ async function fetchAll(settings) {
 export function poll(cx, settings, { force = false } = {}) {
   if (checking()) return; // herdr-app check runs init() for real: no commands then
   const now = Date.now();
-  if (window()?.visible === false && !settings.ignoreHidden) return; // hidden: no calls; the first tick after it shows catches up
+  if (window()?.visible === false) return; // hidden: no calls; the first tick after it shows catches up
   if (inflightAt && now - inflightAt < 45000) return;
   if (!force && now - lastTryAt < wantedGap(list(), now) - 200) return;
   inflightAt = now;

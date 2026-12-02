@@ -18,12 +18,9 @@ export const pending = new Map();
 const handled = new Set();
 let nextId = 1;
 
-// The CLI call that opens a row's terminal: `homemade ssh <vm>`, with hidden test settings applied.
-export function cliArgv(settings, args) {
-  const env = Object.entries(settings.env ?? {}).map(([k, v]) => `${k}=${v}`);
-  return [...(env.length ? ["env", ...env] : []), settings.cli, ...args];
-}
-const scopeFlags = (row, settings) => { const org = row.org ?? settings?.org; return [...(org ? ["--org", org] : []), ...(row.project && row.kind === "vm" ? ["--project", row.project] : [])]; };
+// The CLI call that opens a row's terminal: `homemade ssh <vm>`.
+export const cliArgv = (settings, args) => [settings.cli, ...args];
+const scopeFlags = (row) => [...(row.org ? ["--org", row.org] : []), ...(row.project && row.kind === "vm" ? ["--project", row.project] : [])];
 
 /** `homemade ssh` takes a VM name or a sandbox id; an asleep VM wakes first. */
 export const canSsh = (row) => (row.kind === "vm" ? ["running", "asleep", "deep"] : ["running"]).includes(stateKind(row.state));
@@ -80,7 +77,7 @@ export const sshCommand = (row, argv) => ["bash", "-c", SSH_SCRIPT, "homemade-ss
 // makes a new tab; the focused tab's id adds a pane beside the focused one. homemade.vm ties the terminal to the VM.
 async function openTerminal(row, settings, mode, at) {
   const target = at ?? here();
-  const argv = sshCommand(row, cliArgv(settings, ["ssh", row.slug, ...scopeFlags(row, settings)]));
+  const argv = sshCommand(row, cliArgv(settings, ["ssh", row.slug, ...scopeFlags(row)]));
   if (!target) { // a remote machine or no window: the plain Herdr command
     run(mode === "split" ? "terminal.open" : "tab.new", { name: row.name, argv, ...(mode === "split" ? { place: "right" } : {}) });
     return;
@@ -98,16 +95,15 @@ async function openTerminal(row, settings, mode, at) {
 }
 
 /** Click: SSH in a new tab. An asleep VM wakes first (the row shows "waking…"), then the tab opens. */
-export function sshTab(row, settings, at) { ssh(row, settings, "tab", at); }
+export function sshTab(row, settings) { ssh(row, settings, "tab"); }
 /** Cmd-click: SSH in a split beside the focused pane. */
-export function sshSplit(row, settings, at) { ssh(row, settings, "split", at); }
-// `at` ({ space, tab }) is a test hook: open there instead of where the person is.
-function ssh(row, settings, mode, at) {
+export function sshSplit(row, settings) { ssh(row, settings, "split"); }
+function ssh(row, settings, mode) {
   const fail = (e) => notify({ title: `Couldn't open ${row.name}`, body: String(e?.message ?? e), level: "error" });
   try {
     if (!canSsh(row)) { notify({ title: `Can't open ${row.name}`, body: `It is ${row.state.replace("_", " ")}. SSH works on a running or sleeping VM.`, level: "info" }); return; }
-    if (isAsleep(row)) { notify({ title: `Waking ${row.name}`, body: "The terminal opens once it runs.", level: "info", timeout: 3000 }); enqueue("wake-ssh", row.key, { mode, at: at ?? here() }); }
-    else openTerminal(row, settings, mode, at ?? null).catch(fail);
+    if (isAsleep(row)) { notify({ title: `Waking ${row.name}`, body: "The terminal opens once it runs.", level: "info", timeout: 3000 }); enqueue("wake-ssh", row.key, { mode, at: here() }); }
+    else openTerminal(row, settings, mode).catch(fail);
   } catch (e) { fail(e); }
 }
 export function openUrl(url) { exec("open", [url]).catch(() => {}); }
@@ -122,7 +118,7 @@ const PENDING = { extend: "extending", sleep: "sleeping", wake: "waking", "wake-
 
 // A delete runs only when the queue entry carries the name that was typed in the confirm dialog and it still matches the row.
 function cliCall(a, row, settings) {
-  const flags = scopeFlags(row, settings);
+  const flags = scopeFlags(row);
   if (a.kind === "sleep") return ["vm", "sleep", row.slug, ...flags];
   if (a.kind === "wake" || a.kind === "wake-ssh") return ["vm", "wake", row.slug, ...flags];
   if (a.kind === "editor") return ["open", row.slug, ...flags];

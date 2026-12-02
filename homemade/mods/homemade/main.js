@@ -5,7 +5,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { run, theme, shared, props, checking, nextCommand, openOverlay, closeOverlay, notify } from "herdr";
+import { run, theme, props, checking, nextCommand, openOverlay, closeOverlay, notify } from "herdr";
 import { settingsFrom } from "./cli.js";
 import { list, poll, expectSignIn, RETRY_MS } from "./store.js";
 import { groups, stateKind, STATE_TEXT, timeLeft, clock, countsText, previews, findRow, host, plural } from "./rows.js";
@@ -14,9 +14,9 @@ import { endedRows, REASON_TEXT } from "./ended.js";
 import { warnExpiring, minutesLeft, WARN_MIN } from "./expiry.js";
 import { expiryView } from "./expiry-view.js";
 import { pending, drain, menuItems, extendItems, menuHeight, connected, connectedTerminals, canSsh, sshTab, sshSplit, openUrl, enqueue } from "./actions.js";
-import { openNewVm as newVm, openNewSandbox as newSandbox, initNew, newDialog, testCreate } from "./newdialog.js";
-import { initPicker, pickerView, testPick } from "./picker.js";
-import { drainCreates, watchCreated, enqueueCreate } from "./creating.js";
+import { openNewVm as newVm, openNewSandbox as newSandbox, initNew, newDialog } from "./newdialog.js";
+import { initPicker, pickerView } from "./picker.js";
+import { drainCreates, watchCreated } from "./creating.js";
 import { handleCommand } from "./commands.js";
 
 const INSTALL = [
@@ -29,8 +29,8 @@ const glyph = (name, t, size = 14, color = t.muted) => (name === "terminal" || n
 
 export default class Homemade extends View {
   init(_p, cx) {
-    this.settings = settingsFrom(shared, props);
-    this.showHow = Boolean(props()?.showHow); // the prop is a test hook
+    this.settings = settingsFrom();
+    this.showHow = false;
     this.copied = null;
     this.hov = null; // key of the row under the pointer
     this.sel = null; // key of the row the keyboard is on
@@ -57,7 +57,6 @@ export default class Homemade extends View {
     this.ticks = 0;
     cx.timer.every(1000, (cx) => {
       this.ticks++;
-      this.settings = settingsFrom(shared, props);
       poll(cx, this.settings);
       drain(cx, this.settings);
       drainCreates(cx, this.settings);
@@ -65,7 +64,6 @@ export default class Homemade extends View {
       warnExpiring(list(), Date.now(), this.settings);
       // Minutes left change once a minute; an ended row leaves after its minute, so redraw every 5 s while one shows.
       if ((list().error && this.ticks % 5 === 0) || this.ticks % 60 === 0 || (this.ticks % 5 === 0 && endedRows(Date.now()).length)) cx.notify();
-      if (p.test && !this.tested && this.ticks >= 2 && (p.test.open === "new" || groups(list()).some((g) => g.rows.some((r) => r.name === p.test.name)))) { this.tested = true; this.runTest(p.test); cx.notify(); }
     });
     cx.spawn(async (cx) => {
       for (;;) {
@@ -90,33 +88,14 @@ export default class Homemade extends View {
     cx.timer.after(600, () => this.input.focus());
   }
 
-  // A test hook: open a popup for the row called test.name, so a screenshot can show it (pane props).
-  runTest(test) {
-    if (test.create) return testCreate(test.create);
-    if (test.pick) return testPick(test.pick.mode, test.pick.name, this.settings);
-    if (test.use) return enqueueCreate({ kind: "use", target: test.use });
-    const row = groups(list()).flatMap((g) => g.rows).find((r) => r.name === test.name);
-    if (test.open === "new") return this.openNew(test.at);
-    if (!row) return;
-    if (test.hover) this.hov = row.key;
-    if (test.sel) this.sel = row.key;
-    if (test.act) enqueue(test.act, row.key, test.minutes ? { minutes: test.minutes } : {});
-    if (test.ssh) sshTab(row, this.settings, test.where);
-    if (test.split) sshSplit(row, this.settings, test.where);
-    if (test.open === "menu") this.openMenu(row, test.at, test.sub);
-    else if (test.open === "confirm") this.openConfirm(row);
-    else if (test.open === "details") this.openDetails(row);
-    else if (test.open === "vm") this.openVm(row);
-  }
-
   // ---- opening popups ----
 
-  openMenu(row, at, sub) {
-    openOverlay({ mod: "homemade", kind: "popup", width: 244, height: menuHeight(row), ...(at ? { at } : {}), props: { menu: { key: row.key, sub }, settings: this.settings } });
+  openMenu(row, sub) {
+    openOverlay({ mod: "homemade", kind: "popup", width: 244, height: menuHeight(row), props: { menu: { key: row.key, sub }, settings: this.settings } });
   }
   openVm(row) { if (row.kind === "vm") openVmPane(row); else this.openDetails(row); }
-  openNew(at) {
-    openOverlay({ mod: "homemade", kind: "popup", width: 190, height: 82, ...(at ? { at } : {}), props: { newMenu: true, settings: this.settings } });
+  openNew() {
+    openOverlay({ mod: "homemade", kind: "popup", width: 190, height: 82, props: { newMenu: true, settings: this.settings } });
   }
   openConfirm(row) {
     openOverlay({ mod: "homemade", kind: "dialog", width: 400, height: 226 + (connected(row) > 0 ? 26 : 0), props: { confirm: { key: row.key, name: row.name, count: connected(row) }, settings: this.settings } });
@@ -223,7 +202,7 @@ export default class Homemade extends View {
       .child(hovered
         ? h_flex().flex_none().gap(2).items_center()
             .when(canSsh(r), (el) => el.child(this.iconButton(t, `ssh-${r.key}`, "terminal", () => sshTab(r, this.settings))))
-            .when(ports.length > 0 && kind === "running", (el) => el.child(this.iconButton(t, `pv-${r.key}`, "external", (_e, cx) => (ports.length === 1 ? openUrl(ports[0].url) : this.openMenu(r, undefined, "open")))))
+            .when(ports.length > 0 && kind === "running", (el) => el.child(this.iconButton(t, `pv-${r.key}`, "external", (_e, cx) => (ports.length === 1 ? openUrl(ports[0].url) : this.openMenu(r, "open")))))
             .child(this.iconButton(t, `more-${r.key}`, "ellipsis", () => this.openMenu(r)))
         : div().flex_none().text_size(12).text_color(color).child(text));
   }
@@ -277,7 +256,7 @@ export default class Homemade extends View {
     else if (e.keystroke === "cmd-enter") { if (canSsh(row)) sshSplit(row, this.settings); }
     else if (e.key === "enter") this.primary(row, cx);
     else if (e.key === "space") this.openVm(row);
-    else if (e.key === "e" && row.kind === "sb") this.openMenu(row, undefined, "extend");
+    else if (e.key === "e" && row.kind === "sb") this.openMenu(row, "extend");
     else return;
     cx.stop_propagation();
     cx.notify();
@@ -286,11 +265,7 @@ export default class Homemade extends View {
   // ---- views ----
 
   panel(t) {
-    const test = props()?.test ?? {};
-    // Test hooks (pane props): draw the loading or empty state, or add made-up rows to see more states.
-    const l = { ...list(), ...(test.loading ? { loaded: false, error: null } : {}) };
-    if (test.empty) { l.vms = []; l.sandboxes = []; }
-    if (test.extra) l.vms = [...l.vms, ...test.extra];
+    const l = list();
     const now = Date.now();
     const kind = l.error?.kind;
     let body;

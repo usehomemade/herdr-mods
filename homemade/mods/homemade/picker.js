@@ -4,7 +4,7 @@
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, ScrollHandle } from "gpui-base";
-import { props, shared, openOverlay, closeOverlay, notify, checking } from "herdr";
+import { props, openOverlay, closeOverlay, notify, checking } from "herdr";
 import { homemade, settingsFrom } from "./cli.js";
 import { list } from "./store.js";
 import { groups, stateKind, STATE_TEXT, previews, host, timeLeft } from "./rows.js";
@@ -34,7 +34,7 @@ export function openPicker(mode, settings) {
 
 /** init() of the picker's copy. */
 export function initPicker(view, cx, p) {
-  view.settings = settingsFrom(shared, props);
+  view.settings = settingsFrom();
   const mode = p.pick.mode;
   view.pk = { mode, filter: "", at: 0, step: null, targets: null, error: null };
   view.handle = cx.focus_handle();
@@ -104,12 +104,6 @@ function actOn(mode, row, s) {
   if (mode === "ssh") sshTab(row, s); // an asleep VM wakes first, inside sshTab
   else if (mode === "wake") enqueue("wake", row.key);
   else if (mode === "preview") openPreview(row, previews(row)[0].url, s);
-}
-
-/** Test hook (pane props { test: { pick: { mode, name } } }): picks the row called name, as a click in the picker would. */
-export function testPick(mode, name, s) {
-  const row = allRows().find((r) => r.name === name && eligible(mode, r));
-  if (row) actOn(mode, row, s);
 }
 
 // A sleeping VM wakes first and the link opens once it runs.

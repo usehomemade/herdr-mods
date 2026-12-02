@@ -14,12 +14,8 @@ export const TIMEOUT_MS = 20000;
 //   other      anything else; `message` says what
 export const KINDS = ["noCli", "signedOut", "offline", "context", "other"];
 
-// Hidden settings, for testing only: { cli: "homemade-next", org, project, env: { NAME: "value" }, ignoreHidden: true (poll even when Herdr is hidden: tests only) }.
-// Read from shared state "homemade.settings", or from the pane's props (props wins).
-export function settingsFrom(shared, props) {
-  const s = { ...(shared("homemade.settings") ?? {}), ...(props()?.settings ?? {}) };
-  return { cli: s.cli || "homemade", org: s.org || null, project: s.project || null, env: s.env && typeof s.env === "object" ? s.env : {}, ignoreHidden: Boolean(s.ignoreHidden) };
-}
+// The command every view runs. The CLI decides the team and project (`homemade use`) and the server it talks to.
+export const settingsFrom = () => ({ cli: "homemade" });
 
 function parseJson(text) {
   const t = (text ?? "").trim();
@@ -43,19 +39,12 @@ function classify(res) {
   return fail("other", message, code);
 }
 
-// homemade(["vm", "list"], settings, { scope: ["project"], timeout }) -> { ok: true, data } | { ok: false, error }
-// scope says which of the hidden org/project settings this command takes as flags; with none set the
-// CLI uses its own `homemade use` default.
-export async function homemade(args, settings, { scope = [], timeout = TIMEOUT_MS } = {}) {
-  const flags = [];
-  if (scope.includes("org") && settings.org) flags.push("--org", settings.org);
-  if (scope.includes("project") && settings.project) flags.push("--project", settings.project);
-  const argv = [...flags, ...args, "--json", "--no-input"];
-  const env = Object.entries(settings.env).map(([k, v]) => `${k}=${v}`);
+// homemade(["vm", "list"], settings, { timeout }) -> { ok: true, data } | { ok: false, error }
+export async function homemade(args, settings, { timeout = TIMEOUT_MS } = {}) {
+  const argv = [...args, "--json", "--no-input"];
   let res;
   try {
-    // `env` only to give a test its own environment; a normal call runs the CLI directly.
-    res = env.length ? await exec("env", [...env, settings.cli, ...argv], { timeout }) : await exec(settings.cli, argv, { timeout });
+    res = await exec(settings.cli, argv, { timeout });
   } catch (e) {
     const message = String(e?.message ?? e);
     return /time(d)? ?out/i.test(message) ? fail("offline", `The command took longer than ${Math.round(timeout / 1000)}s`, "timeout") : fail("noCli", message, "spawn");

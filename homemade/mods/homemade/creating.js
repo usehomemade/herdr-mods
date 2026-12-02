@@ -50,7 +50,7 @@ function create(cx, a, settings) {
   const what = a.kind === "vm" ? "VM" : "sandbox";
   cx.spawn(async (cx) => {
     try {
-      const r = await homemade(a.argv, settings, { scope: a.kind === "vm" ? ["org", "project"] : ["org"], timeout: 60000 });
+      const r = await homemade(a.argv, settings, { timeout: 60000 });
       if (!r.ok) { notify({ title: `Couldn't create the ${what}`, body: r.error.message, level: "error" }); return; }
       const id = idOf(r.data);
       if (id) watchRow(`${a.kind === "vm" ? "vm" : "sb"}:${id}`, { after: a.after ?? "none" });

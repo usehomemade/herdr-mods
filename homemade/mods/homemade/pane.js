@@ -5,7 +5,7 @@
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { run, theme, shared, props, checking, window, focused, notify, agents, openOverlay } from "herdr";
+import { run, theme, props, checking, window, focused, notify, agents, openOverlay } from "herdr";
 import { homemade, settingsFrom } from "./cli.js";
 import { list, poll } from "./store.js";
 import { findRow, stateKind, STATE_TEXT, previews, host, plural } from "./rows.js";
@@ -93,24 +93,17 @@ export class VmPane {
     cx.timer.every(1000, (cx) => this.tick(cx));
   }
 
-  settings() { return settingsFrom(shared, props); }
-  // props().test is a test hook: { state, reason } draws that state (a made-up one) for a screenshot.
-  row() {
-    const r = findRow(list(), this.key);
-    const test = props()?.test;
-    return r && test?.state ? { ...r, state: test.state } : r;
-  }
+  settings() { return settingsFrom(); }
+  row() { return findRow(list(), this.key); }
   state() { return this.row()?.state ?? this.data?.vm?.state ?? null; }
-  reason() { return props()?.test?.reason ?? failReason(this.data); }
+  reason() { return failReason(this.data); }
   flags() { return [...(this.vm.org ? ["--org", this.vm.org] : []), ...(this.vm.project ? ["--project", this.vm.project] : [])]; }
 
   tick(cx) {
     const s = this.settings();
-    if (window()?.visible === false && !s.ignoreHidden) return;
+    if (window()?.visible === false) return;
     poll(cx, s);
     drain(cx, s);
-    const test = props()?.test;
-    if (test?.act && !this.acted && this.row()) { this.acted = true; if (test.act === "ssh") sshTab(this.row(), s); else enqueue(test.act, this.row().key); } // test hook
     const kind = stateKind(this.state() ?? "");
     const now = Date.now();
     if (kind !== this.kind) { this.kind = kind; this.last = { get: 0, health: 0 }; if (kind !== "running") this.health = null; }
