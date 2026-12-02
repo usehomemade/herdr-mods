@@ -1,5 +1,23 @@
 {
   "place": "none",
   "title": "Homemade",
-  "focusable": true
+  "focusable": true,
+  "palette": [
+    {
+      "title": "Show Homemade panel",
+      "command": "layout.show",
+      "args": {
+        "id": "homemade"
+      },
+      "words": "homemade vms sandboxes open panel sidebar"
+    },
+    {
+      "title": "Hide Homemade panel",
+      "command": "layout.hide",
+      "args": {
+        "id": "homemade"
+      },
+      "words": "homemade vms sandboxes close panel sidebar"
+    }
+  ]
 }
