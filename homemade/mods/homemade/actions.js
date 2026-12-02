@@ -7,6 +7,8 @@ import { run, hc, exec, notify, terminals, shared, setShared, focused, spaces } 
 import { homemade } from "./cli.js";
 import { poll, list } from "./store.js";
 import { findRow, previews, stateKind } from "./rows.js";
+import { EXTEND_CHOICES, validExtend } from "./expiry.js";
+import { intendDelete } from "./ended.js";
 
 const QUEUE = "homemade.queue";
 
@@ -118,8 +120,8 @@ export function enqueue(kind, key, extra = {}) {
   setShared(QUEUE, [...(shared(QUEUE) ?? []), { id: `${Date.now()}-${nextId++}`, kind, key, ...extra }]);
 }
 
-const LABEL = { sleep: "sleep", wake: "wake", "wake-ssh": "wake", delete: "delete", editor: "open in the editor" };
-const PENDING = { sleep: "sleeping", wake: "waking", "wake-ssh": "waking", delete: "deleting" };
+const LABEL = { extend: "extend", sleep: "sleep", wake: "wake", "wake-ssh": "wake", delete: "delete", editor: "open in the editor" };
+const PENDING = { extend: "extending", sleep: "sleeping", wake: "waking", "wake-ssh": "waking", delete: "deleting" };
 
 // A delete runs only when the queue entry carries the name that was typed in the confirm dialog and it still matches the row.
 function cliCall(a, row, settings) {
@@ -127,6 +129,8 @@ function cliCall(a, row, settings) {
   if (a.kind === "sleep") return ["vm", "sleep", row.slug, ...flags];
   if (a.kind === "wake" || a.kind === "wake-ssh") return ["vm", "wake", row.slug, ...flags];
   if (a.kind === "editor") return ["open", row.slug, ...flags];
+  // Extend sets the time from now. Only a sandbox, and only one of the offered lengths; anything else never runs.
+  if (a.kind === "extend") return row.kind === "sb" && validExtend(a.minutes) ? ["sandbox", "extend", row.slug, "--ttl-minutes", String(a.minutes), ...flags] : null;
   if (a.kind !== "delete" || a.confirmed !== row.name) return null; // an unknown action, or a delete nobody confirmed, never runs
   return row.kind === "vm" ? ["vm", "delete", row.slug, "--yes", ...flags] : ["sandbox", "delete", row.slug, "--yes", ...flags];
 }
@@ -142,6 +146,7 @@ export function drain(cx, settings) {
     const row = findRow(list(), a.key);
     if (!row) { notify({ title: "That VM is gone", body: "The list changed before the action could run.", level: "error" }); continue; }
     if (!cliCall(a, row, settings)) { notify({ title: "Homemade", body: a.kind === "delete" ? `Delete of ${row.name} was not confirmed, nothing was deleted.` : `Unknown action ${a.kind}`, level: "error" }); continue; }
+    if (a.kind === "delete" && row.kind === "sb") intendDelete(row.id);
     const mark = PENDING[a.kind];
     if (mark) pending.set(a.key, mark);
     cx.notify();
@@ -151,6 +156,7 @@ export function drain(cx, settings) {
       pending.delete(a.key);
       if (!r.ok) notify({ title: `Couldn't ${LABEL[a.kind]} ${row.name}`, body: r.error.message, level: "error" });
       else if (a.kind === "wake-ssh") await openTerminal(row, settings, a.mode, a.at);
+      else if (a.kind === "extend") notify({ title: `${row.name} extended`, body: r.data?.sandbox?.expiresAt ? `It now ends at ${new Date(r.data.sandbox.expiresAt).toTimeString().slice(0, 5)}.` : "The time was set from now.", level: "success", timeout: 3000 });
       } catch (e) { pending.delete(a.key); notify({ title: `Couldn't ${LABEL[a.kind]} ${row.name}`, body: String(e?.message ?? e), level: "error" }); }
       poll(cx, settings, { force: true });
       cx.notify();
@@ -178,13 +184,22 @@ export function menuItems(row) {
     if (up) out.push({ id: "sleep", label: "Sleep", icon: "moon", sep: true });
     else if (kind === "asleep" || kind === "deep") out.push({ id: "wake", label: "Wake", icon: "power", sep: true });
   }
-  out.push({ id: "delete", label: "Delete…", icon: "trash", danger: true, sep: true });
+  if (row.kind === "sb") out.push({ id: "extend", label: "Extend…", icon: "clock", hint: "E", sub: "extend", sep: true });
+  out.push({ id: "delete", label: row.kind === "sb" ? "Delete now…" : "Delete…", icon: "trash", danger: true, sep: true });
   return out;
+}
+
+/** The page the E key opens on a sandbox: the lengths, then Delete now (which still asks for the name). */
+export function extendItems() {
+  return [
+    ...EXTEND_CHOICES.map((c) => ({ id: `extend:${c.minutes}`, label: `Keep ${c.label}`, icon: "clock" })),
+    { id: "delete", label: "Delete now…", icon: "trash", danger: true, sep: true },
+  ];
 }
 
 /** The popup's height: it can't grow after it opens, so leave room for the longest page. */
 export function menuHeight(row) {
   const items = menuItems(row);
-  const page = Math.max(items.length, previews(row).length + 1);
-  return page * 31 + items.filter((i) => i.sep).length * 9 + 14;
+  const page = Math.max(items.length, previews(row).length + 1, row.kind === "sb" ? extendItems().length + 1 : 0);
+  return page * 31 + Math.max(items.filter((i) => i.sep).length, row.kind === "sb" ? 1 : 0) * 9 + 14;
 }

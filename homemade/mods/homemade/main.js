@@ -10,7 +10,10 @@ import { settingsFrom } from "./cli.js";
 import { list, poll, expectSignIn, RETRY_MS } from "./store.js";
 import { groups, stateKind, STATE_TEXT, timeLeft, clock, countsText, previews, findRow, host, plural } from "./rows.js";
 import { VmPane, openVmPane } from "./pane.js";
-import { pending, drain, menuItems, menuHeight, connected, connectedTerminals, canSsh, sshTab, sshSplit, openUrl, enqueue, newVm, newSandbox } from "./actions.js";
+import { endedRows, REASON_TEXT } from "./ended.js";
+import { warnExpiring, minutesLeft, WARN_MIN } from "./expiry.js";
+import { expiryView } from "./expiry-view.js";
+import { pending, drain, menuItems, extendItems, menuHeight, connected, connectedTerminals, canSsh, sshTab, sshSplit, openUrl, enqueue, newVm, newSandbox } from "./actions.js";
 
 const INSTALL = [
   { id: "brew", text: "brew install usehomemade/tap/homemade" },
@@ -33,7 +36,12 @@ export default class Homemade extends View {
     const p = props() ?? {};
     this.handle = cx.focus_handle();
     if (p.confirm) { this.initConfirm(cx, p.confirm); return; }
-    if (p.menu || p.details || p.newMenu) { this.handle.focus(); return; }
+    if (p.menu || p.details || p.newMenu || p.expiry) {
+      this.handle.focus();
+      // The warning keeps its minutes fresh and closes itself once the sandbox is gone or was extended past the warning.
+      if (p.expiry) cx.timer.every(5000, (cx) => { const r = findRow(list(), p.expiry.key); if (!r || minutesLeft(r.expiresAt, Date.now()) > WARN_MIN) closeOverlay(p.overlay); else cx.notify(); });
+      return;
+    }
     if (p.vm) { this.vmPane = new VmPane(this); this.vmPane.init(cx); return; } // the VM pane (./pane.js)
     if (checking()) return;
     poll(cx, this.settings);
@@ -46,7 +54,9 @@ export default class Homemade extends View {
       this.settings = settingsFrom(shared, props);
       poll(cx, this.settings);
       drain(cx, this.settings);
-      if (list().error && this.ticks % 5 === 0) cx.notify();
+      warnExpiring(list(), Date.now(), this.settings);
+      // Minutes left change once a minute; an ended row leaves after its minute, so redraw every 5 s while one shows.
+      if ((list().error && this.ticks % 5 === 0) || this.ticks % 60 === 0 || (this.ticks % 5 === 0 && endedRows(Date.now()).length)) cx.notify();
       if (p.test && !this.tested && this.ticks >= 2 && (p.test.open === "new" || groups(list()).some((g) => g.rows.some((r) => r.name === p.test.name)))) { this.tested = true; this.runTest(p.test); cx.notify(); }
     });
     if (!p.status) cx.spawn(async (cx) => {
@@ -78,7 +88,7 @@ export default class Homemade extends View {
     if (!row) return;
     if (test.hover) this.hov = row.key;
     if (test.sel) this.sel = row.key;
-    if (test.act) enqueue(test.act, row.key);
+    if (test.act) enqueue(test.act, row.key, test.minutes ? { minutes: test.minutes } : {});
     if (test.ssh) sshTab(row, this.settings, test.where);
     if (test.split) sshSplit(row, this.settings, test.where);
     if (test.open === "menu") this.openMenu(row, test.at, test.sub);
@@ -180,7 +190,7 @@ export default class Homemade extends View {
     let warn = false;
     if (r.kind === "sb" && !pend && kind !== "starting") {
       text = timeLeft(r.expiresAt, now);
-      warn = Date.parse(r.expiresAt) - now < 10 * 60000;
+      warn = minutesLeft(r.expiresAt, now) <= WARN_MIN;
     }
     const color = kind === "failed" ? t.blocked : warn ? t.working : t.muted;
     const dim = kind === "asleep" || kind === "deep";
@@ -206,6 +216,14 @@ export default class Homemade extends View {
         : div().flex_none().text_size(12).text_color(color).child(text));
   }
 
+  // A sandbox that just left the list: dim, not clickable, with the reason, for one minute.
+  endedRow(t, e) {
+    return h_flex().id(`ended-${e.id}`).h(28).flex_none().px(8).gap(8).items_center().rounded(8)
+      .child(div().size(8).rounded(4).flex_none().bg(e.reason === "failed" ? t.blocked : t.dim))
+      .child(div().flex_1().min_w(0).truncate().text_size(13).text_color(t.dim).child(e.name))
+      .child(div().flex_none().text_size(12).text_color(e.reason === "failed" ? t.blocked : t.dim).child(`ended: ${REASON_TEXT[e.reason]}`));
+  }
+
   groupHeader(t, title) {
     return div().px(8).pt(10).pb(3).text_size(11).font_semibold().text_color(t.dim).child(title);
   }
@@ -213,9 +231,13 @@ export default class Homemade extends View {
   rows(t, l, now) {
     const out = [];
     this.order = [];
-    for (const g of groups(l)) {
+    const gone = endedRows(now);
+    const gs = groups(l);
+    if (gone.length && !gs.some((g) => g.id === "sandboxes")) gs.push({ id: "sandboxes", title: "Sandboxes", rows: [] });
+    for (const g of gs) {
       out.push(this.groupHeader(t, g.title));
       for (const r of g.rows) { this.order.push(r.key); out.push(this.rowView(t, r, now)); }
+      if (g.id === "sandboxes") for (const e of gone) out.push(this.endedRow(t, e));
     }
     return out;
   }
@@ -243,6 +265,7 @@ export default class Homemade extends View {
     else if (e.keystroke === "cmd-enter") { if (canSsh(row)) sshSplit(row, this.settings); }
     else if (e.key === "enter") this.primary(row, cx);
     else if (e.key === "space") this.openVm(row);
+    else if (e.key === "e" && row.kind === "sb") this.openMenu(row, undefined, "extend");
     else return;
     cx.stop_propagation();
     cx.notify();
@@ -293,9 +316,11 @@ export default class Homemade extends View {
     const p = props().menu;
     const row = findRow(list(), p.key);
     if (!row) return div().p(12).text_size(12).text_color(t.muted).child("That VM is gone.");
-    if (this.sub === null && p.sub) this.sub = p.sub;
+    if (this.sub === null && p.sub) { this.sub = p.sub; if (p.sub === "extend") this.at = 1; }
     const ports = previews(row);
-    const items = this.sub
+    const items = this.sub === "extend"
+      ? [{ id: "back", label: "Keep this sandbox for", icon: "chevron-left" }, ...extendItems()]
+      : this.sub
       ? [{ id: "back", label: this.sub === "open" ? "Open preview" : "Copy preview link", icon: "chevron-left" }, ...ports.map((x) => ({ id: `port:${x.port}`, label: `:${x.port}`, note: host(x.url), icon: this.sub === "open" ? "external" : "link" }))]
       : menuItems(row);
     const live = (i) => !items[i]?.disabled;
@@ -311,6 +336,7 @@ export default class Homemade extends View {
         else { cx.write_to_clipboard(url); notify({ title: "Link copied", body: url, level: "success", timeout: 2500 }); }
         return;
       }
+      if (it.id.startsWith("extend:")) { close(); enqueue("extend", row.key, { minutes: Number(it.id.slice(7)) }); return; }
       if (it.sub) { this.sub = it.sub; this.at = 1; return; }
       close();
       const s = this.settings;
@@ -428,6 +454,7 @@ export default class Homemade extends View {
     if (p.confirm) return this.confirm(t);
     if (p.details) return this.details(t);
     if (p.vm) return this.vmPane.render(t, cx);
+    if (p.expiry) return expiryView(this, t);
     if (p.status) return this.statusBar(t);
     return this.panel(t);
   }

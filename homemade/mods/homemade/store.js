@@ -4,6 +4,7 @@
 
 import { shared, setShared, window, checking } from "herdr";
 import { homemade } from "./cli.js";
+import { noteList } from "./ended.js";
 
 const KEY = "homemade.list";
 export const VISIBLE_MS = 15000; // refresh while the window shows
@@ -62,6 +63,7 @@ export function poll(cx, settings, { force = false } = {}) {
     const cur = list();
     if (r.ok) {
       lastOkAt = at;
+      noteList(cur, r, at); // sandboxes that left the list become "ended" rows for a minute
       const same = cur.loaded && !cur.error && JSON.stringify(cur.vms) === JSON.stringify(r.vms) && JSON.stringify(cur.sandboxes) === JSON.stringify(r.sandboxes);
       if (!same) setShared(KEY, { vms: r.vms, sandboxes: r.sandboxes, loaded: true, okAt: at, error: null, retryAt: null });
     } else {
