@@ -1,0 +1,18 @@
+{
+  "place": "none",
+  "title": "Machines on/off",
+  "overlay": {
+    "kind": "dialog",
+    "width": 420
+  },
+  "palette": [
+    {
+      "title": "Machines on/off",
+      "command": "mod.open",
+      "args": {
+        "name": "machine-switch"
+      },
+      "words": "machine connect disconnect enable disable toggle"
+    }
+  ]
+}
