@@ -1,10 +1,10 @@
 ---
 id: TASK-9
 title: command palette entries and pickers
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-02T10:06:27Z'
-updated_date: '2026-12-02T20:35:36Z'
+updated_date: '2026-12-02T20:47:29Z'
 labels: []
 dependencies: []
 ordinal: 9000
@@ -32,6 +32,14 @@ Keyboard users want Homemade actions in Herdr's command palette (⌘⇧P), not o
 - [ ] Palette entries.
 - [ ] Picker.
 - [ ] Mod commands (`homemade.ssh`, `homemade.new-vm`) for people who bind keys.
+
+## Result (2 December 2026)
+
+The command palette has a "Homemade" group: New VM, New sandbox, SSH into a VM…, Open a preview…, Wake a VM…, Switch team or project…, plus Show and Hide Homemade panel. The pickers filter as you type, list running VMs first, and wake an asleep VM before using it. The same actions are mod commands (`homemade:new-vm`, `homemade:new-sandbox`, `homemade:ssh`, `homemade:preview`, `homemade:wake`, `homemade:switch`) for people who bind keys. No keys are bound by default. Tested on staging in a test copy (commit c45b759).
+
+Not tested: the palette group on screen, a VM with several ports in the preview picker, "Open a preview" on an asleep VM.
+
+The suggested keys (⌘⇧H for the SSH picker, ⌘⌥N for New VM) go into RECIPE.md with TASK-11.
 
 Moved from Linear HM-1620 on 2 Dec 2026.
 <!-- SECTION:DESCRIPTION:END -->
