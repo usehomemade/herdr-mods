@@ -3,7 +3,7 @@
 // shared state: the panel (which lives as long as the layout) runs them, so closing a menu never
 // cancels one half way.
 
-import { run, exec, notify, terminals, shared, setShared } from "herdr";
+import { run, hc, exec, notify, terminals, shared, setShared, focused, spaces } from "herdr";
 import { homemade } from "./cli.js";
 import { poll, list } from "./store.js";
 import { findRow, previews, stateKind } from "./rows.js";
@@ -27,49 +27,83 @@ const scopeFlags = (row, settings) => { const org = row.org ?? settings?.org; re
 export const canSsh = (row) => (row.kind === "vm" ? ["running", "asleep", "deep"] : ["running"]).includes(stateKind(row.state));
 export const canOpen = (row) => row.kind === "vm" && ["running", "asleep", "deep"].includes(stateKind(row.state));
 
-/** Herdr terminals that run `homemade ssh` into this row. */
-export function connected(row) {
-  const needle = `ssh ${row.slug}`;
-  return terminals().filter((t) => t.state === "live" && Array.isArray(t.argv) && t.argv.join(" ").replace(/'/g, "").includes(needle)).length;
+/** Herdr terminals connected to this row: the ones carrying the label homemade.vm=<id> (SSH tabs and splits opened by this mod). */
+export function connectedTerminals(row) {
+  return terminals().filter((t) => t.state === "live" && t.labels?.["homemade.vm"] === row.id);
 }
+export const connected = (row) => connectedTerminals(row).length;
 
 const stub = (what) => notify({ title: what, body: "This comes in a later step.", level: "info" });
 
-const quote = (argv) => argv.map((s) => `'${String(s).replace(/'/g, "'\\''")}'`).join(" ");
+const isAsleep = (row) => row.kind === "vm" && ["asleep", "deep"].includes(stateKind(row.state));
+const hex32 = () => Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
+const local = (id) => String(id).split("/").pop();
 
-// The terminal's command. An asleep VM answers `ssh` with 503, so it wakes first (`vm wake` waits until it runs).
-function sshArgv(row, settings) {
-  const flags = scopeFlags(row, settings);
-  const ssh = cliArgv(settings, ["ssh", row.slug, ...flags]);
-  if (row.kind !== "vm" || !["asleep", "deep"].includes(stateKind(row.state))) return ssh;
-  return ["sh", "-c", `${quote(cliArgv(settings, ["vm", "wake", row.slug, ...flags, "--no-input"]))} && exec ${quote(ssh)}`];
+/** The space and tab the person is in now (ids local to this computer), or null on a remote machine or without a window. */
+function here() {
+  try {
+    const f = focused();
+    const all = spaces() ?? [];
+    const space = (f?.space ? all.find((s) => s.id === f.space) : null) ?? all.find((s) => s.active);
+    if (!space || space.machine) return null;
+    const tab = f?.tab ?? space.tabs?.find((t) => t.active)?.id;
+    return tab ? { space: local(space.id), tab: local(tab) } : null;
+  } catch { return null; } // no window context (a popup copy): the plain Herdr command then
 }
 
-export function sshTab(row, settings) {
-  if (!canSsh(row)) return;
-  run("tab.new", { name: row.name, argv: sshArgv(row, settings) });
+// A Herdr terminal that runs `homemade ssh`, started the way Herdr's own docs show (herdr-app --skill): `hc run --keep` with the
+// labels herdr.space and herdr.tab, so it shows in that space like any terminal and survives a Herdr restart. An unknown tab id
+// makes a new tab; the focused tab's id adds a pane beside the focused one. homemade.vm ties the terminal to the VM.
+async function openTerminal(row, settings, mode, at) {
+  const target = at ?? here();
+  const argv = cliArgv(settings, ["ssh", row.slug, ...scopeFlags(row, settings)]);
+  if (!target) { // a remote machine or no window: the plain Herdr command
+    run(mode === "split" ? "terminal.open" : "tab.new", { name: row.name, argv, ...(mode === "split" ? { place: "right" } : {}) });
+    return;
+  }
+  const tab = mode === "split" ? target.tab : `tb${hex32()}`;
+  const r = await hc(["run", "--bg", "--keep", "--label", `herdr.space=${target.space}`, "--label", `herdr.tab=${tab}`, "--label", `homemade.vm=${row.id}`, "--", ...argv]);
+  if (r.code !== 0) { notify({ title: `Couldn't open ${row.name}`, body: (r.stderr || r.stdout || "hc run failed").trim().split("\n")[0], level: "error" }); return; }
+  if (mode === "split") return;
+  // Herdr makes the tab a moment after hc answers: name it, then show it.
+  for (let i = 0; i < 20; i++) {
+    const found = spaces().flatMap((s) => s.tabs).find((t) => local(t.id) === tab);
+    if (found) { run("tab.rename", { id: found.id, name: row.name }); run("tab.select", { id: found.id }); return; }
+    await exec("sleep", ["0.15"]);
+  }
 }
-export function sshSplit(row, settings) {
-  if (!canSsh(row)) return;
-  run("terminal.open", { name: row.name, place: "right", argv: sshArgv(row, settings) });
+
+/** Click: SSH in a new tab. An asleep VM wakes first (the row shows "waking…"), then the tab opens. */
+export function sshTab(row, settings, at) { ssh(row, settings, "tab", at); }
+/** Cmd-click: SSH in a split beside the focused pane. */
+export function sshSplit(row, settings, at) { ssh(row, settings, "split", at); }
+// `at` ({ space, tab }) is a test hook: open there instead of where the person is.
+function ssh(row, settings, mode, at) {
+  const fail = (e) => notify({ title: `Couldn't open ${row.name}`, body: String(e?.message ?? e), level: "error" });
+  try {
+    if (!canSsh(row)) { notify({ title: `Can't open ${row.name}`, body: `It is ${row.state.replace("_", " ")}. SSH works on a running or sleeping VM.`, level: "info" }); return; }
+    if (isAsleep(row)) { notify({ title: `Waking ${row.name}`, body: "The terminal opens once it runs.", level: "info", timeout: 3000 }); enqueue("wake-ssh", row.key, { mode, at: at ?? here() }); }
+    else openTerminal(row, settings, mode, at ?? null).catch(fail);
+  } catch (e) { fail(e); }
 }
 export function openUrl(url) { exec("open", [url]).catch(() => {}); }
 export function newVm() { stub("New VM"); }
 export function newSandbox() { stub("New sandbox"); }
 
 /** Puts a CLI action on the queue; the panel runs it within a second. */
-export function enqueue(kind, key) {
-  setShared(QUEUE, [...(shared(QUEUE) ?? []), { id: `${Date.now()}-${nextId++}`, kind, key }]);
+export function enqueue(kind, key, extra = {}) {
+  setShared(QUEUE, [...(shared(QUEUE) ?? []), { id: `${Date.now()}-${nextId++}`, kind, key, ...extra }]);
 }
 
-const LABEL = { sleep: "sleep", wake: "wake", delete: "delete", editor: "open in the editor" };
-const PENDING = { sleep: "sleeping", wake: "waking", delete: "deleting" };
+const LABEL = { sleep: "sleep", wake: "wake", "wake-ssh": "wake", delete: "delete", editor: "open in the editor" };
+const PENDING = { sleep: "sleeping", wake: "waking", "wake-ssh": "waking", delete: "deleting" };
 
 function cliCall(a, row, settings) {
   const flags = scopeFlags(row, settings);
   if (a.kind === "sleep") return ["vm", "sleep", row.slug, ...flags];
-  if (a.kind === "wake") return ["vm", "wake", row.slug, ...flags];
+  if (a.kind === "wake" || a.kind === "wake-ssh") return ["vm", "wake", row.slug, ...flags];
   if (a.kind === "editor") return ["open", row.slug, ...flags];
+  if (a.kind !== "delete") return null; // an unknown action never falls through to delete
   return row.kind === "vm" ? ["vm", "delete", row.slug, "--yes", ...flags] : ["sandbox", "delete", row.slug, "--yes", ...flags];
 }
 
@@ -82,14 +116,18 @@ export function drain(cx, settings) {
   setShared(QUEUE, q.filter((a) => !handled.has(a.id)));
   for (const a of fresh) {
     const row = findRow(list(), a.key);
-    if (!row) continue;
+    if (!row) { notify({ title: "That VM is gone", body: "The list changed before the action could run.", level: "error" }); continue; }
+    if (!cliCall(a, row, settings)) { notify({ title: "Homemade", body: `Unknown action ${a.kind}`, level: "error" }); continue; }
     const mark = PENDING[a.kind];
     if (mark) pending.set(a.key, mark);
     cx.notify();
     cx.spawn(async (cx) => {
-      const r = await homemade(cliCall(a, row, settings), settings, { timeout: 60000 });
+      try {
+      const r = await homemade(cliCall(a, row, settings), settings, { timeout: a.kind === "wake-ssh" ? 180000 : 60000 });
       pending.delete(a.key);
       if (!r.ok) notify({ title: `Couldn't ${LABEL[a.kind]} ${row.name}`, body: r.error.message, level: "error" });
+      else if (a.kind === "wake-ssh") await openTerminal(row, settings, a.mode, a.at);
+      } catch (e) { pending.delete(a.key); notify({ title: `Couldn't ${LABEL[a.kind]} ${row.name}`, body: String(e?.message ?? e), level: "error" }); }
       poll(cx, settings, { force: true });
       cx.notify();
     });

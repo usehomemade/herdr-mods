@@ -9,7 +9,7 @@ import { run, theme, shared, props, checking, nextCommand, openOverlay, closeOve
 import { settingsFrom } from "./cli.js";
 import { list, poll, expectSignIn, isBusy, RETRY_MS } from "./store.js";
 import { groups, stateKind, STATE_TEXT, timeLeft, clock, teamOf, countsText, previews, findRow, host, plural } from "./rows.js";
-import { pending, drain, menuItems, menuHeight, connected, canSsh, sshTab, sshSplit, openUrl, enqueue, newVm, newSandbox } from "./actions.js";
+import { pending, drain, menuItems, menuHeight, connected, connectedTerminals, canSsh, sshTab, sshSplit, openUrl, enqueue, newVm, newSandbox } from "./actions.js";
 
 const INSTALL = [
   { id: "brew", text: "brew install usehomemade/tap/homemade" },
@@ -44,7 +44,7 @@ export default class Homemade extends View {
       poll(cx, this.settings);
       drain(cx, this.settings);
       if (list().error && this.ticks % 5 === 0) cx.notify();
-      if (this.ticks === 2 && p.test) { this.runTest(p.test); cx.notify(); }
+      if (p.test && !this.tested && this.ticks >= 2 && (p.test.open === "new" || groups(list()).some((g) => g.rows.some((r) => r.name === p.test.name)))) { this.tested = true; this.runTest(p.test); cx.notify(); }
     });
     if (!p.status) cx.spawn(async (cx) => {
       for (;;) {
@@ -62,8 +62,8 @@ export default class Homemade extends View {
     if (test.hover) this.hov = row.key;
     if (test.sel) this.sel = row.key;
     if (test.act) enqueue(test.act, row.key);
-    if (test.ssh) sshTab(row, this.settings);
-    if (test.split) sshSplit(row, this.settings);
+    if (test.ssh) sshTab(row, this.settings, test.where);
+    if (test.split) sshSplit(row, this.settings, test.where);
     if (test.open === "menu") this.openMenu(row, test.at, test.sub);
     else if (test.open === "confirm") this.openConfirm(row);
     else if (test.open === "details") this.openDetails(row);
@@ -81,7 +81,7 @@ export default class Homemade extends View {
     openOverlay({ mod: "homemade", kind: "dialog", width: 400, height: 150 + (connected(row) > 0 ? 26 : 0), props: { confirm: { key: row.key, count: connected(row) }, settings: this.settings } });
   }
   openDetails(row) {
-    openOverlay({ mod: "homemade", kind: "dialog", width: 460, height: 150 + 29 * (row.kind === "vm" ? 8 : 6) + 25 * previews(row).length, props: { details: { key: row.key }, settings: this.settings } });
+    openOverlay({ mod: "homemade", kind: "dialog", width: 460, height: 150 + 29 * (row.kind === "vm" ? 8 : 6) + 25 * previews(row).length + (connected(row) > 0 ? 28 + 25 * connected(row) : 0), props: { details: { key: row.key }, settings: this.settings } });
   }
 
   // ---- small parts ----
@@ -366,6 +366,7 @@ export default class Homemade extends View {
     const close = () => closeOverlay(props().overlay);
     if (!row) return div().p(18).text_size(13).text_color(t.muted).child("That VM is gone.");
     const r = row.raw;
+    const terms = connectedTerminals(row);
     const kind = stateKind(row.state);
     const when = (iso) => (iso ? new Date(iso).toLocaleString() : "");
     const fact = (k, v) => v ? h_flex().gap(12).items_start().child(div().w(84).flex_none().text_color(t.dim).child(k)).child(div().flex_1().min_w(0).text_color(t.foreground).child(String(v))) : null;
@@ -383,6 +384,12 @@ export default class Homemade extends View {
         .child(div().w(52).flex_none().text_color(t.foreground).child(`:${x.port}`))
         .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(host(x.url)))
         .child(glyph("external", t, 12, t.dim))))
+      .when(terms.length > 0, (el) => el.child(div().mt(4).text_color(t.dim).child("Terminals in this VM")))
+      .children(terms.map((x) => h_flex().id(`dt-${x.address}`).gap(12).h(24).items_center().rounded(6).px(6).mx(-6).cursor_pointer().hover((s) => s.bg(t.hover))
+        .on_click(() => { close(); run("pane.focus", { terminal: x.address }); })
+        .child(div().w(52).flex_none().text_color(t.foreground).child(x.address))
+        .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(x.labels?.where ?? x.name ?? "terminal"))
+        .child(glyph("terminal", t, 12, t.dim))))
       .child(div().flex_1())
       .child(h_flex().justify_end().child(this.button(t, "hm-close", "Close", close)));
   }
