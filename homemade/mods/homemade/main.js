@@ -9,6 +9,7 @@ import { run, theme, shared, props, checking, nextCommand, openOverlay, closeOve
 import { settingsFrom } from "./cli.js";
 import { list, poll, expectSignIn, RETRY_MS } from "./store.js";
 import { groups, stateKind, STATE_TEXT, timeLeft, clock, countsText, previews, findRow, host, plural } from "./rows.js";
+import { VmPane, openVmPane } from "./pane.js";
 import { pending, drain, menuItems, menuHeight, connected, connectedTerminals, canSsh, sshTab, sshSplit, openUrl, enqueue, newVm, newSandbox } from "./actions.js";
 
 const INSTALL = [
@@ -33,6 +34,7 @@ export default class Homemade extends View {
     this.handle = cx.focus_handle();
     if (p.confirm) { this.initConfirm(cx, p.confirm); return; }
     if (p.menu || p.details || p.newMenu) { this.handle.focus(); return; }
+    if (p.vm) { this.vmPane = new VmPane(this); this.vmPane.init(cx); return; } // the VM pane (./pane.js)
     if (checking()) return;
     poll(cx, this.settings);
     // The panel and the status bar copy each check once a second. poll() decides whether a fetch is due and
@@ -82,6 +84,7 @@ export default class Homemade extends View {
     if (test.open === "menu") this.openMenu(row, test.at, test.sub);
     else if (test.open === "confirm") this.openConfirm(row);
     else if (test.open === "details") this.openDetails(row);
+    else if (test.open === "vm") this.openVm(row);
   }
 
   // ---- opening popups ----
@@ -89,6 +92,7 @@ export default class Homemade extends View {
   openMenu(row, at, sub) {
     openOverlay({ mod: "homemade", kind: "popup", width: 244, height: menuHeight(row), ...(at ? { at } : {}), props: { menu: { key: row.key, sub }, settings: this.settings } });
   }
+  openVm(row) { if (row.kind === "vm") openVmPane(row); else this.openDetails(row); }
   openNew(at) {
     openOverlay({ mod: "homemade", kind: "popup", width: 190, height: 82, ...(at ? { at } : {}), props: { newMenu: true, settings: this.settings } });
   }
@@ -238,7 +242,7 @@ export default class Homemade extends View {
     else if (!row) return;
     else if (e.keystroke === "cmd-enter") { if (canSsh(row)) sshSplit(row, this.settings); }
     else if (e.key === "enter") this.primary(row, cx);
-    else if (e.key === "space") this.openDetails(row);
+    else if (e.key === "space") this.openVm(row);
     else return;
     cx.stop_propagation();
     cx.notify();
@@ -312,7 +316,7 @@ export default class Homemade extends View {
       const s = this.settings;
       if (it.id === "ssh-tab") sshTab(row, s);
       else if (it.id === "ssh-split") sshSplit(row, s);
-      else if (it.id === "details") this.openDetails(row);
+      else if (it.id === "details") this.openVm(row);
       else if (it.id === "editor") enqueue("editor", row.key);
       else if (it.id === "preview") openUrl(ports[0].url);
       else if (it.id === "copy-link") { cx.write_to_clipboard(ports[0].url); notify({ title: "Link copied", body: ports[0].url, level: "success", timeout: 2500 }); }
@@ -423,6 +427,7 @@ export default class Homemade extends View {
     if (p.newMenu) return this.newMenu(t);
     if (p.confirm) return this.confirm(t);
     if (p.details) return this.details(t);
+    if (p.vm) return this.vmPane.render(t, cx);
     if (p.status) return this.statusBar(t);
     return this.panel(t);
   }
