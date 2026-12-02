@@ -35,10 +35,12 @@
       "backlog/**",
       "*.md",
       ".agents/**",
-      ".gitignore"
+      ".gitignore",
+      "LICENSE"
     ],
     "full": [
-      "herdr-app check homemade/mods/homemade"
+      "herdr-app check homemade/mods/homemade",
+      "herdr-app check machine-switch/mods/machine-switch"
     ]
   }
 }
