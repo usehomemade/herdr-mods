@@ -29,6 +29,7 @@ A small window with one on/off switch per saved machine. Turn a machine off and 
 
 - Spaces live in each machine's own core, so they come back when the machine is on again. Off machines' agents leave the agents list while off.
 - Machines are matched by name. Renaming a machine while it's off isn't possible (hc doesn't know it then).
+- On needs ssh to log in with no prompt (a key the other machine trusts). A machine first added by typing a password stays reachable only while that connection is open: after Off, On asks for the password again. Add this machine's public key to the other machine's `~/.ssh/authorized_keys` to fix it.
 - `init()` skips `hc` during `herdr-app check`.
 
 ## Done when
