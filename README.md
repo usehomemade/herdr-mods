@@ -1,6 +1,6 @@
 # Herdr mods by Homemade
 
-Mods for the [Herdr](https://herdr.dev) app. Each folder is one mod.
+Mods for the [Herdr](https://herdr.dev) app. Each top-level folder is one mod, laid out the way herdr.dev/mods expects: `mods/<name>/` with the files, plus `RECIPE.md` and `preview.png`.
 
 | Mod | What it does |
 | --- | --- |
@@ -9,6 +9,6 @@ Mods for the [Herdr](https://herdr.dev) app. Each folder is one mod.
 
 ## Install a mod
 
-Copy its folder to `~/.config/herdr-app/mods/`. Herdr loads it at once.
+Copy `<mod>/mods/<mod>` to `~/.config/herdr-app/mods/`. Herdr loads it at once. Or ask your agent to add it from herdr.dev/mods.
 
 MIT license.

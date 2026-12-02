@@ -18,7 +18,7 @@
           "homemade/**"
         ],
         "run": [
-          "herdr-app check homemade"
+          "herdr-app check homemade/mods/homemade"
         ]
       },
       {
@@ -27,7 +27,7 @@
           "machine-switch/**"
         ],
         "run": [
-          "herdr-app check machine-switch"
+          "herdr-app check machine-switch/mods/machine-switch"
         ]
       }
     ],
@@ -38,7 +38,7 @@
       ".gitignore"
     ],
     "full": [
-      "herdr-app check homemade"
+      "herdr-app check homemade/mods/homemade"
     ]
   }
 }
