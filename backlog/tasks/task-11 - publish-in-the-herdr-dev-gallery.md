@@ -1,10 +1,10 @@
 ---
 id: TASK-11
-title: "publish in the herdr.dev gallery"
-status: Backlog
+title: publish in the herdr.dev gallery
+status: In Progress
 assignee: []
 created_date: '2026-12-02T10:06:30Z'
-updated_date: '2026-12-02T20:30:00Z'
+updated_date: '2026-12-02T20:47:45Z'
 labels: []
 dependencies: []
 ordinal: 11000
