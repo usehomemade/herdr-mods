@@ -31,7 +31,7 @@ export function handleCommand(c, view) {
     const row = findRow(list(), rest.join(":"));
     if (!row) return true;
     if (verb === "ssh") sshTab(row, s);
-    else view.openDetails(row);
+    else view.openVm(row); // the VM pane for a VM, the details dialog for a sandbox
     return true;
   }
   return false;

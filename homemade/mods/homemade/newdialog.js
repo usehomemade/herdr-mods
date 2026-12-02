@@ -17,7 +17,7 @@ const SIZES = [
 ];
 const REGIONS = [{ id: null, label: "Auto" }, { id: "eu", label: "EU" }, { id: "us", label: "US" }];
 const LIFETIMES = [{ min: 60, label: "1 hour" }, { min: 240, label: "4 hours" }, { min: 480, label: "8 hours" }, { min: 1440, label: "24 hours" }];
-const AFTER = [{ id: "ssh", label: "Open SSH" }, { id: "details", label: "Show details" }, { id: "none", label: "Nothing" }];
+const AFTER = [{ id: "ssh", label: "Open SSH" }, { id: "details", label: "Open the VM pane" }, { id: "none", label: "Nothing" }];
 
 const WIDTH = 500;
 export function openNewVm(settings) {

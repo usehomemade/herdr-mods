@@ -107,5 +107,5 @@ function ready(row, w, settings, view) {
     ...(sshOk ? { action: { name: `homemade.ssh:${row.key}` } } : {}),
   });
   if (w.after === "ssh" && sshOk) sshTab(row, settings);
-  else if (w.after === "details") view?.openDetails?.(row);
+  else if (w.after === "details") view?.openVm?.(row); // the VM pane (TASK-6); sandboxes get the details dialog
 }
