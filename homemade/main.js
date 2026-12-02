@@ -4,7 +4,7 @@
 // Data comes from ./store.js (shared cached list), calls go through ./cli.js, what a row can do is in ./actions.js.
 
 import { View, div, svg } from "gpui-kit";
-import { v_flex, h_flex } from "gpui-base";
+import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { run, theme, shared, props, checking, nextCommand, openOverlay, closeOverlay, notify } from "herdr";
 import { settingsFrom } from "./cli.js";
 import { list, poll, expectSignIn, isBusy, RETRY_MS } from "./store.js";
@@ -31,7 +31,8 @@ export default class Homemade extends View {
     this.sub = null; // menu: "open" | "copy" while a port list shows
     const p = props() ?? {};
     this.handle = cx.focus_handle();
-    if (p.menu || p.confirm || p.details || p.newMenu) { this.handle.focus(); return; }
+    if (p.confirm) { this.initConfirm(cx, p.confirm); return; }
+    if (p.menu || p.details || p.newMenu) { this.handle.focus(); return; }
     if (checking()) return;
     poll(cx, this.settings);
     // The panel and the status bar copy each check once a second. poll() decides whether a fetch is due and
@@ -52,6 +53,20 @@ export default class Homemade extends View {
         if (c === "focus") { this.handle.focus(); this.sel = this.sel ?? this.order[0] ?? null; cx.notify(); }
       }
     });
+  }
+
+  // The delete dialog's text field. It starts empty and takes the keyboard, so nothing but typing the name can enable Delete.
+  initConfirm(cx, c) {
+    this.handle = cx.focus_handle();
+    this.typed = "";
+    this.inputFocused = true;
+    this.input = InputState.new({ placeholder: "Name" });
+    this.input.on("change", (_e, cx) => { this.typed = this.input.value(); cx.notify(); });
+    this.input.on("focus", (_e, cx) => { this.inputFocused = true; cx.notify(); });
+    this.input.on("blur", (_e, cx) => { this.inputFocused = false; cx.notify(); });
+    // No "submit" handler on purpose: Enter in the field does nothing.
+    this.input.focus();
+    cx.timer.after(600, () => this.input.focus());
   }
 
   // A test hook: open a popup for the row called test.name, so a screenshot can show it (pane props).
@@ -78,7 +93,7 @@ export default class Homemade extends View {
     openOverlay({ mod: "homemade", kind: "popup", width: 190, height: 82, ...(at ? { at } : {}), props: { newMenu: true, settings: this.settings } });
   }
   openConfirm(row) {
-    openOverlay({ mod: "homemade", kind: "dialog", width: 400, height: 150 + (connected(row) > 0 ? 26 : 0), props: { confirm: { key: row.key, count: connected(row) }, settings: this.settings } });
+    openOverlay({ mod: "homemade", kind: "dialog", width: 400, height: 226 + (connected(row) > 0 ? 26 : 0), props: { confirm: { key: row.key, name: row.name, count: connected(row) }, settings: this.settings } });
   }
   openDetails(row) {
     openOverlay({ mod: "homemade", kind: "dialog", width: 460, height: 150 + 29 * (row.kind === "vm" ? 8 : 6) + 25 * previews(row).length + (connected(row) > 0 ? 28 + 25 * connected(row) : 0), props: { details: { key: row.key }, settings: this.settings } });
@@ -224,7 +239,6 @@ export default class Homemade extends View {
     else if (e.keystroke === "cmd-enter") { if (canSsh(row)) sshSplit(row, this.settings); }
     else if (e.key === "enter") this.primary(row, cx);
     else if (e.key === "space") this.openDetails(row);
-    else if (e.key === "delete" || e.key === "backspace") this.openConfirm(row);
     else return;
     cx.stop_propagation();
     cx.notify();
@@ -341,24 +355,35 @@ export default class Homemade extends View {
       .child(item("nm-vm", "New VM", newVm)).child(item("nm-sb", "New sandbox", newSandbox));
   }
 
-  // Delete asks first, says what else ends, and is the only thing in the panel that does. Sleep and wake never ask.
+  // Delete is the most dangerous thing in the panel, so it takes work: the person types the VM name (or the sandbox's short id)
+  // and only then does the Delete button turn on. Enter never confirms; only a click on the enabled button deletes.
   confirm(t) {
     const p = props().confirm;
     const row = findRow(list(), p.key);
     const close = () => closeOverlay(props().overlay);
-    const yes = () => { close(); if (row) enqueue("delete", row.key); };
+    const name = row?.name ?? p.name;
+    const match = Boolean(row) && this.typed === name;
+    const yes = () => {
+      if (!match) return;
+      close();
+      // The only place a delete is queued. "confirmed" is the typed name; drain() refuses a delete without it.
+      enqueue("delete", row.key, { confirmed: this.typed });
+    };
     const n = p.count ?? 0;
-    const button = (id, label, bg, fg, onClick) => h_flex().id(id).h(32).px(14).items_center().rounded(8).border_1().border_color(id === "hm-no" ? t.input : bg).bg(bg).text_color(fg).cursor_pointer().hover((s) => s.opacity(0.88)).on_click(onClick).child(label);
+    const button = (id, label, bg, fg, onClick, on = true) => h_flex().id(id).h(32).px(14).items_center().rounded(8).border_1().border_color(id === "hm-no" ? t.input : bg).bg(bg).text_color(fg)
+      .when(on, (el) => el.cursor_pointer().hover((s) => s.opacity(0.88))).when(!on, (el) => el.opacity(0.4)).on_click(() => { if (on) onClick(); }).child(label);
     return v_flex().id("hm-confirm").track_focus(this.handle)
-      .on_key_down((e, cx) => { if (e.key === "enter") yes(); else if (e.key === "escape") close(); else return; cx.stop_propagation(); })
+      .on_key_down((e, cx) => { if (e.key === "escape") close(); else if (e.key !== "enter") return; cx.stop_propagation(); })
       .size_full().min_h(0).p(18).gap(10).rounded(8).bg(t.popover).text_size(13)
-      .child(h_flex().items_center().child(div().flex_1().text_size(15).font_semibold().text_color(t.foreground).child(`Delete ${row?.name ?? "this VM"}?`)).child(div().text_size(11).text_color(t.dim).child("Esc")))
+      .child(h_flex().items_center().child(div().flex_1().text_size(15).font_semibold().text_color(t.foreground).child(`Delete ${name}?`)).child(div().text_size(11).text_color(t.dim).child("Esc")))
       .child(div().text_color(t.muted).child(row?.kind === "sb" ? "The sandbox and anything in it are gone for good." : "Its disk and any work not pushed are gone for good."))
       .when(n > 0, (el) => el.child(div().text_color(t.muted).child(`${plural(n, "Herdr terminal")} ${n === 1 ? "is" : "are"} connected to it. ${n === 1 ? "It ends" : "They end"} too.`)))
+      .child(div().text_color(t.muted).child(`Type ${name} to confirm.`))
+      .child(Input.new(this.input).h(36).px(10).rounded(9).border_1().border_color(this.inputFocused ? t.accent : t.input).bg(t.background).text_size(12.8).text_color(t.foreground))
       .child(div().flex_1())
       .child(h_flex().justify_end().gap(8).text_size(12)
         .child(button("hm-no", "Cancel", t.raised, t.foreground, close))
-        .child(button("hm-yes", "Delete  ↵", t.blocked, t.solid_foreground, yes)));
+        .child(button("hm-yes", "Delete", t.blocked, t.solid_foreground, yes, match)));
   }
 
   details(t) {

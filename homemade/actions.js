@@ -51,12 +51,35 @@ function here() {
   } catch { return null; } // no window context (a popup copy): the plain Herdr command then
 }
 
+// The terminal runs this through `bash -c` (args: vm name, then the ssh command). After a deep-sleep wake the ssh-proxy answers
+// "503 Service Unavailable" for a while and ssh exits 255: retry for up to 60 s while the error says 503. Any other failure,
+// or a 503 that lasts, stays on screen until Enter, so the tab never closes before the error can be read.
+const SSH_SCRIPT = `vm=$1; shift
+end=$(( $(date +%s) + 60 )); err=$(mktemp); told=
+while :; do
+  start=$(date +%s)
+  "$@" 2> >(tee "$err" >&2); code=$?
+  sleep 0.3
+  [ "$code" -eq 0 ] && { unlink "$err"; exit 0; }
+  if [ "$code" -eq 255 ] && grep -q "503 Service Unavailable" "$err" && [ "$(date +%s)" -lt "$end" ]; then
+    [ -z "$told" ] && printf 'Waiting for SSH on %s…\\n' "$vm"; told=1
+    sleep 3; continue
+  fi
+  break
+done
+unlink "$err"
+if [ "$code" -eq 255 ] || [ $(( $(date +%s) - start )) -lt 5 ]; then
+  printf '\\nSSH to %s failed (exit %s). Press Enter to close.\\n' "$vm" "$code"; read -r _
+fi
+exit "$code"`;
+export const sshCommand = (row, argv) => ["bash", "-c", SSH_SCRIPT, "homemade-ssh", row.name, ...argv];
+
 // A Herdr terminal that runs `homemade ssh`, started the way Herdr's own docs show (herdr-app --skill): `hc run --keep` with the
 // labels herdr.space and herdr.tab, so it shows in that space like any terminal and survives a Herdr restart. An unknown tab id
 // makes a new tab; the focused tab's id adds a pane beside the focused one. homemade.vm ties the terminal to the VM.
 async function openTerminal(row, settings, mode, at) {
   const target = at ?? here();
-  const argv = cliArgv(settings, ["ssh", row.slug, ...scopeFlags(row, settings)]);
+  const argv = sshCommand(row, cliArgv(settings, ["ssh", row.slug, ...scopeFlags(row, settings)]));
   if (!target) { // a remote machine or no window: the plain Herdr command
     run(mode === "split" ? "terminal.open" : "tab.new", { name: row.name, argv, ...(mode === "split" ? { place: "right" } : {}) });
     return;
@@ -98,12 +121,13 @@ export function enqueue(kind, key, extra = {}) {
 const LABEL = { sleep: "sleep", wake: "wake", "wake-ssh": "wake", delete: "delete", editor: "open in the editor" };
 const PENDING = { sleep: "sleeping", wake: "waking", "wake-ssh": "waking", delete: "deleting" };
 
+// A delete runs only when the queue entry carries the name that was typed in the confirm dialog and it still matches the row.
 function cliCall(a, row, settings) {
   const flags = scopeFlags(row, settings);
   if (a.kind === "sleep") return ["vm", "sleep", row.slug, ...flags];
   if (a.kind === "wake" || a.kind === "wake-ssh") return ["vm", "wake", row.slug, ...flags];
   if (a.kind === "editor") return ["open", row.slug, ...flags];
-  if (a.kind !== "delete") return null; // an unknown action never falls through to delete
+  if (a.kind !== "delete" || a.confirmed !== row.name) return null; // an unknown action, or a delete nobody confirmed, never runs
   return row.kind === "vm" ? ["vm", "delete", row.slug, "--yes", ...flags] : ["sandbox", "delete", row.slug, "--yes", ...flags];
 }
 
@@ -117,7 +141,7 @@ export function drain(cx, settings) {
   for (const a of fresh) {
     const row = findRow(list(), a.key);
     if (!row) { notify({ title: "That VM is gone", body: "The list changed before the action could run.", level: "error" }); continue; }
-    if (!cliCall(a, row, settings)) { notify({ title: "Homemade", body: `Unknown action ${a.kind}`, level: "error" }); continue; }
+    if (!cliCall(a, row, settings)) { notify({ title: "Homemade", body: a.kind === "delete" ? `Delete of ${row.name} was not confirmed, nothing was deleted.` : `Unknown action ${a.kind}`, level: "error" }); continue; }
     const mark = PENDING[a.kind];
     if (mark) pending.set(a.key, mark);
     cx.notify();
@@ -154,7 +178,7 @@ export function menuItems(row) {
     if (up) out.push({ id: "sleep", label: "Sleep", icon: "moon", sep: true });
     else if (kind === "asleep" || kind === "deep") out.push({ id: "wake", label: "Wake", icon: "power", sep: true });
   }
-  out.push({ id: "delete", label: "Delete…", icon: "trash", danger: true, hint: "⌫", sep: true });
+  out.push({ id: "delete", label: "Delete…", icon: "trash", danger: true, sep: true });
   return out;
 }
 
