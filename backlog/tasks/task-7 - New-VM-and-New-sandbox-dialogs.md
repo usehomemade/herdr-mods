@@ -1,10 +1,10 @@
 ---
 id: TASK-7
-title: "New VM and New sandbox dialogs"
-status: Backlog
+title: New VM and New sandbox dialogs
+status: In Progress
 assignee: []
 created_date: '2026-12-02T10:06:25Z'
-updated_date: '2026-12-02T20:30:00Z'
+updated_date: '2026-12-02T20:35:36Z'
 labels: []
 dependencies: []
 ordinal: 7000

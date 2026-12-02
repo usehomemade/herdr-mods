@@ -1,10 +1,10 @@
 ---
 id: TASK-9
-title: "command palette entries and pickers"
-status: Backlog
+title: command palette entries and pickers
+status: In Progress
 assignee: []
 created_date: '2026-12-02T10:06:27Z'
-updated_date: '2026-12-02T20:30:00Z'
+updated_date: '2026-12-02T20:35:36Z'
 labels: []
 dependencies: []
 ordinal: 9000
