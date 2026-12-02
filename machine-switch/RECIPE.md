@@ -21,7 +21,7 @@ A small window with one on/off switch per saved machine. Turn a machine off and 
 
 ## Built from
 
-- `mods/machine-switch/main.js`: one `View`. `mod.json`: `place: "none"`, a dialog overlay, and a `palette` entry that runs `mod.open {name: "machine-switch"}`.
+- `machine-switch/main.js`: one `View`. `mod.json`: `place: "none"`, a dialog overlay, and a `palette` entry that runs `mod.open {name: "machine-switch"}`.
 - `herdr` functions: `hc`, `theme`, `checking`, `notify`. No network, no files outside its own `localStorage`.
 - Runs `hc machine ls`, `hc machine rm` and `hc machine add`.
 
@@ -34,7 +34,7 @@ A small window with one on/off switch per saved machine. Turn a machine off and 
 
 ## Done when
 
-- `herdr-app check mods/machine-switch` passes.
+- `herdr-app check machine-switch` passes.
 - The palette shows "Machines on/off" and opens the dialog with every saved machine.
 - Off removes the machine from the sidebar and from `hc machine ls`. Its terminals still run there (`ssh <host> hc ls`).
 - On brings it back as "connected", with its spaces.
