@@ -45,5 +45,11 @@ The mod helps Homemade only if Herdr users find it. herdr.dev/mods lists public 
 - [ ] Install test from the gallery on a clean config.
 - [ ] Add the maintainer's copy in the maintainer's Herdr mods folder to `~/.agents/dotfiles.list` (decided in TASK-1; the repo stays the source).
 
+## Result (2 December 2026)
+
+All hidden test switches are gone (forced hover and menu states, made-up rows, loading and empty overrides, test hooks, the hidden staging CLI setting). The mod always runs `homemade`; the delete flow is unchanged. `homemade/RECIPE.md` is written from the real files in Herdr's order and says the mod needs the `homemade` command installed and signed in. `homemade/preview.png` shows made-up VMs and sandboxes; `machine-switch/preview.png` was replaced with made-up machine names. The README lists both mods. Commits dd86220, acbb88c, 72e05e3. The repo topic `herdr-mod` puts both mods on herdr.dev/mods.
+
+Not tested after the hook removal: clicking Create, Sleep, Wake, Delete, Extend and SSH.
+
 Moved from Linear HM-1622 on 2 Dec 2026.
 <!-- SECTION:DESCRIPTION:END -->
