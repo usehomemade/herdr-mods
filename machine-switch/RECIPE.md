@@ -17,7 +17,8 @@ A small window with one on/off switch per saved machine. Turn a machine off and 
 
 - Off: saves the machine's name, target, session, `--via` and `--temp` to the mod's `localStorage` first, then runs `hc machine rm <name>`. If `rm` fails, it forgets the saved entry and shows the error. Shows a toast "<name> is off".
 - On: runs `hc machine add <target> --name <name> [--session s] [--temp]`, or `--via <target>` for machines added with a command. On success it drops the saved entry and shows a toast "<name> is on". If ssh needs an answer (password, host key), the row shows the `hc machine add` command to run in a terminal.
-- The list is the machines from `hc machine ls --json` plus the saved off ones.
+- The list is the machines from `hc machine ls --json` plus the saved off ones. While it loads the dialog says "Loading…"; with no machines it says "No machines added yet."
+- The saved off machines live in the mod's `localStorage` under the key `machine-switch.off`.
 
 ## Built from
 
@@ -34,7 +35,7 @@ A small window with one on/off switch per saved machine. Turn a machine off and 
 
 ## Done when
 
-- `herdr-app check mods/machine-switch` passes.
+- `herdr-app check mods/machine-switch` passes (run from `~/.config/herdr-app`, after copying the folder there).
 - The palette shows "Machines on/off" and opens the dialog with every saved machine.
 - Off removes the machine from the sidebar and from `hc machine ls`. Its terminals still run there (`ssh <host> hc ls`).
 - On brings it back as "connected", with its spaces.
