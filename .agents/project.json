@@ -1,0 +1,44 @@
+{
+  "name": "herdr-mods",
+  "tracker": {
+    "type": "backlog",
+    "dir": "backlog"
+  },
+  "ticketPattern": "TASK-\\d+",
+  "releaseFlow": "main-only",
+  "branches": {
+    "production": "main"
+  },
+  "commitTrailer": "Refs",
+  "verify": {
+    "rules": [
+      {
+        "name": "homemade mod",
+        "paths": [
+          "homemade/**"
+        ],
+        "run": [
+          "herdr-app check homemade"
+        ]
+      },
+      {
+        "name": "machine-switch mod",
+        "paths": [
+          "machine-switch/**"
+        ],
+        "run": [
+          "herdr-app check machine-switch"
+        ]
+      }
+    ],
+    "ignore": [
+      "backlog/**",
+      "*.md",
+      ".agents/**",
+      ".gitignore"
+    ],
+    "full": [
+      "herdr-app check homemade"
+    ]
+  }
+}
