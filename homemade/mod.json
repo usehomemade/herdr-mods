@@ -1,1 +1,5 @@
-{ "place": "none", "title": "Homemade" }
+{
+  "place": "none",
+  "title": "Homemade",
+  "focusable": true
+}
