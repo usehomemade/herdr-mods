@@ -7,8 +7,8 @@ import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { run, theme, shared, props, checking, nextCommand, openOverlay, closeOverlay, notify } from "herdr";
 import { settingsFrom } from "./cli.js";
-import { list, poll, expectSignIn, isBusy, RETRY_MS } from "./store.js";
-import { groups, stateKind, STATE_TEXT, timeLeft, clock, teamOf, countsText, previews, findRow, host, plural } from "./rows.js";
+import { list, poll, expectSignIn, RETRY_MS } from "./store.js";
+import { groups, stateKind, STATE_TEXT, timeLeft, clock, countsText, previews, findRow, host, plural } from "./rows.js";
 import { pending, drain, menuItems, menuHeight, connected, connectedTerminals, canSsh, sshTab, sshSplit, openUrl, enqueue, newVm, newSandbox } from "./actions.js";
 
 const INSTALL = [
@@ -254,7 +254,6 @@ export default class Homemade extends View {
     if (test.extra) l.vms = [...l.vms, ...test.extra];
     const now = Date.now();
     const kind = l.error?.kind;
-    const team = teamOf(l);
     let body;
     if (kind === "noCli") body = this.noCli(t);
     else if (kind === "signedOut") body = this.signedOut(t);
@@ -270,12 +269,10 @@ export default class Homemade extends View {
           : this.empty(t));
     }
     const ready = l.loaded && kind !== "noCli" && kind !== "signedOut";
-    return v_flex().id("hm-panel").size_full().bg(t.chrome).track_focus(this.handle).on_key_down((e, cx) => this.key(e, cx))
-      .child(h_flex().px(16).pt(12).pb(6).items_center().gap(8)
-        .child(div().text_size(13).font_semibold().text_color(t.foreground).child("Homemade"))
-        .when(Boolean(team), (el) => el.child(div().text_size(12).text_color(t.dim).child(team)))
-        .child(div().flex_1())
-        .when(isBusy(l) && !l.error, (el) => el.child(div().text_size(11).text_color(t.dim).child("updating")))
+    // Same header and top line as the Spaces and Agents lists, so the three read as one sidebar.
+    return v_flex().id("hm-panel").size_full().min_h(0).bg(t.chrome).border_t(1).border_color(t.border).track_focus(this.handle).on_key_down((e, cx) => this.key(e, cx))
+      .child(h_flex().h(41).pt(14).pb(5).pl(16).pr(10).flex_none().items_center().justify_between()
+        .child(div().text_size(11.5).font_medium().text_color(t.dim).child("Homemade"))
         .when(ready, (el) => el.child(this.iconButton(t, "hm-plus", "plus", (e) => this.openNew()))))
       .child(body);
   }
