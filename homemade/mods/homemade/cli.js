@@ -20,9 +20,12 @@ export const settingsFrom = () => ({ cli: "homemade" });
 function parseJson(text) {
   const t = (text ?? "").trim();
   if (!t) return undefined;
-  try { return JSON.parse(t); } catch { /* fall through to the last line */ }
-  const last = t.split("\n").filter(Boolean).pop();
-  try { return JSON.parse(last); } catch { return undefined; }
+  try { return JSON.parse(t); } catch { /* fall through to single lines */ }
+  // The CLI can add a line of its own (like "A newer Homemade CLI is out") after the JSON: use the last line that parses.
+  for (const line of t.split("\n").filter(Boolean).reverse()) {
+    try { return JSON.parse(line); } catch { /* try the line before */ }
+  }
+  return undefined;
 }
 
 const fail = (kind, message, code = null) => ({ ok: false, error: { kind, message, code } });
