@@ -1,10 +1,10 @@
 ---
 id: TASK-11
 title: publish in the herdr.dev gallery
-status: In Progress
+status: In Review
 assignee: []
 created_date: '2026-12-02T10:06:30Z'
-updated_date: '2026-12-02T20:47:45Z'
+updated_date: '2026-12-03T12:56:19Z'
 labels: []
 dependencies: []
 ordinal: 11000
@@ -36,18 +36,20 @@ The mod helps Homemade only if Herdr users find it. herdr.dev/mods lists public 
 
 ## Checklist
 
-- [ ] Remove the hidden test switches from main.js.
-- [ ] Create the repo.
-- [ ] RECIPE.md.
-- [ ] preview.png.
-- [ ] Topic `herdr-mod`.
-- [ ] Check it on herdr.dev/mods.
+- [x] Remove the hidden test switches from main.js.
+- [x] Create the repo.
+- [x] RECIPE.md.
+- [x] preview.png.
+- [x] Topic `herdr-mod`.
+- [x] Check it on herdr.dev/mods.
 - [ ] Install test from the gallery on a clean config.
-- [ ] Add the maintainer's copy in the maintainer's Herdr mods folder to `~/.agents/dotfiles.list` (decided in TASK-1; the repo stays the source).
+- [x] Add the maintainer's copy in the maintainer's Herdr mods folder to `~/.agents/dotfiles.list` (decided in TASK-1; the repo stays the source).
 
 ## Result (2 December 2026)
 
 All hidden test switches are gone (forced hover and menu states, made-up rows, loading and empty overrides, test hooks, the hidden staging CLI setting). The mod always runs `homemade`; the delete flow is unchanged. `homemade/RECIPE.md` is written from the real files in Herdr's order and says the mod needs the `homemade` command installed and signed in. `homemade/preview.png` shows made-up VMs and sandboxes; `machine-switch/preview.png` was replaced with made-up machine names. The README lists both mods. Commits dd86220, acbb88c, 72e05e3. The repo topic `herdr-mod` puts both mods on herdr.dev/mods.
+
+3 December 2026: the maintainer saw both mods listed on herdr.dev/mods. RECIPE.md now describes Add to Herdr (TASK-10). Both mod links are in the maintainer's dotfiles list. Left: the install test from the gallery on a clean config.
 
 Not tested after the hook removal: clicking Create, Sleep, Wake, Delete, Extend and SSH.
 

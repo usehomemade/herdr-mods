@@ -55,7 +55,7 @@ Any VM or sandbox can be added to Herdr from its menu in the Homemade panel ("Ad
 
 Not tested: delete from the panel's confirm dialog, adding an asleep VM, real Claude or Codex agents in the VM, the panel in the real sidebar.
 
-Open: Herdr's own Spaces list still says "unreachable" for a sleeping VM, and agent rows keep their last status while the VM sleeps; both are in Herdr, not this mod.
+Open: Herdr's own Spaces list still says "unreachable" for a sleeping VM, and agent rows keep their last status while the VM sleeps; both are in Herdr, not this mod. The staging wake failures seen during the test are Homemade's (HM-1634), and so is the CLI's update notice under --no-input (HM-1635).
 
 Moved from Linear HM-1621 on 2 Dec 2026.
 <!-- SECTION:DESCRIPTION:END -->
