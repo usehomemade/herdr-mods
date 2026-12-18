@@ -59,7 +59,7 @@ Cleanup: machine removed, test VM deleted, `hc machine ls` empty. Follow-ups: hc
 * VM created with `--wait`: running after 3.2 s.
 * `homemade ssh <vm> --no-input -- <cmd>` passes bytes cleanly both ways, with no banner. Raw bytes \\001\\002\\377 arrive intact; piped stdin reaches the remote command. The `--via` form works as written.
 * VM: Linux x86_64, Ubuntu 26.04.1, user `homemade` with sudo and docker. `claude` and `codex` are in `/opt/homemade/tools-bin/`. No hc.
-* `hc machine add --via ... --install` hung with no output for 4 min 46 s and was killed. `--install` copies this Mac's own hc (arm64 macOS), so it can never run on an x86_64 Linux VM anyway.
+* `hc machine add --via ... --install` hung with no output for 4 min 46 s and was killed. Cause not found. A rerun on 18 Dec 2026 (HM-1625) took 7.6 s: `--install` copies an x86_64 Linux hc, not the Mac's arm64 one, and large stdin pipes over `homemade ssh` work up to 50 MB.
 * Herdr's docs name the agent states but not the exact OSC 7501 byte format.
 
 ## Checklist
